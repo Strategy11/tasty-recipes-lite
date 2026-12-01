@@ -19,6 +19,7 @@ import { CookMode } from '../partials/CookMode';
 import { InstacartButton } from '../partials/InstacartButton';
 import { UnitConversion } from '../partials/UnitConversion';
 import { AiConnection } from '../partials/AiConnection';
+import { NutrifoxConnection } from '../partials/NutrifoxConnection';
 import { isSettingDisabled } from '../utils/helpers';
 import { optionNames } from '../utils/optionNames.js';
 
@@ -312,6 +313,7 @@ export const Settings = () => {
 					formData,
 					handleChange
 				) }
+			<NutrifoxConnection />
 			<UpgradeBanner generateUpgradeUrl={ generateUpgradeUrl } />
 			<SelectInput
 				onClick={ () => {

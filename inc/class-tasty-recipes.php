@@ -6,6 +6,8 @@
  */
 
 use Tasty_Recipes\Block_Editor;
+use Tasty_Recipes\Integrations\Nutrifox\Connection_Routes as Nutrifox_Connection_Routes;
+use Tasty_Recipes\Integrations\Nutrifox\Labels as Nutrifox_Labels;
 use Tasty_Recipes\MetaBox;
 use Tasty_Recipes\Onboarding_Wizard;
 use Tasty_Recipes\Options;
@@ -313,6 +315,8 @@ class Tasty_Recipes {
 		add_action( 'rest_api_init', array( 'Tasty_Recipes\AI\Rest', 'register_routes' ) );
 		add_action( 'rest_api_init', array( 'Tasty_Recipes\AI\Recipe_Image', 'register_routes' ) );
 		add_action( 'rest_api_init', array( 'Tasty_Recipes\AI\Recipe_Assist', 'register_routes' ) );
+		Nutrifox_Connection_Routes::load_hooks();
+		Nutrifox_Labels::load_hooks();
 
 		// Frontend.
 		add_action( 'body_class', array( 'Tasty_Recipes\Content_Model', 'filter_body_class' ) );
@@ -321,6 +325,7 @@ class Tasty_Recipes {
 		foreach ( array( 'wp_insert_comment', 'wp_update_comment', 'wp_set_comment_status' ) as $hook ) {
 			add_action( $hook, array( 'Tasty_Recipes\Ratings', 'action_modify_comment_update_recipe_ratings' ) );
 		}
+		add_action( 'transition_comment_status', array( 'Tasty_Recipes\Ratings', 'action_transition_comment_status' ), 10, 3 );
 		add_action( 'rest_insert_comment', array( 'Tasty_Recipes\Ratings', 'action_rest_insert_comment' ), 10, 2 );
 		add_action( 'admin_head', array( 'Tasty_Recipes\Ratings', 'action_admin_head' ) );
 
