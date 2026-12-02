@@ -6,6 +6,10 @@ on:
 
 jobs:
   cypress:
+    # Skipped jobs don't evaluate this expression and show its source text as the
+    # check name, so a skipped run can't replace the real check's result on the PR.
+    # Keep the github.event reference: a constant-only expression gets resolved.
+    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'run tests' && 'Cypress Tests (ignored label event)' || 'Cypress Tests' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -15,8 +19,6 @@ jobs:
     concurrency:
       group: ${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: true
-
-    name: Cypress Tests
 
     steps:
       - name: Checkout
