@@ -5,13 +5,16 @@ on:
 name: Inspections
 jobs:
   runPHPCSInspection:
+    # Skipped jobs don't evaluate this expression and show its source text as the
+    # check name, so a skipped run can't replace the real check's result on the PR.
+    # Keep the github.event reference: a constant-only expression gets resolved.
+    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'run analysis' && 'Run PHPCS inspection (ignored label event)' || 'Run PHPCS inspection' }}
     if: >-
       contains(github.event.pull_request.labels.*.name, 'run analysis')
       && (github.event.action != 'labeled' || github.event.label.name == 'run analysis')
     concurrency:
       group: ${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: true
-    name: Run PHPCS inspection
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
