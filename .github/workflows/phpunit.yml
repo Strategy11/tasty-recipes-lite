@@ -4,13 +4,18 @@ on:
   pull_request:
     types: [ opened, labeled, synchronize ]
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   phpunit:
-    if: contains(github.event.pull_request.labels.*.name, 'run tests')
+    # Skipped jobs don't evaluate this expression and show its source text as the
+    # check name, so a skipped run can't replace the real check's result on the PR.
+    # Keep the github.event reference: a constant-only expression gets resolved.
+    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'run tests' && 'phpunit (ignored label event)' || 'phpunit' }}
+    if: >-
+      contains(github.event.pull_request.labels.*.name, 'run tests')
+      && (github.event.action != 'labeled' || github.event.label.name == 'run tests')
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
 
     services:

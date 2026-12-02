@@ -2,15 +2,19 @@ on:
   pull_request:
     types: [ opened, labeled, synchronize ]
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 name: Mago Code Analysis and Linting
 jobs:
   mago:
-    if: contains(github.event.pull_request.labels.*.name, 'run analysis')
-    name: Mago
+    # Skipped jobs don't evaluate this expression and show its source text as the
+    # check name, so a skipped run can't replace the real check's result on the PR.
+    # Keep the github.event reference: a constant-only expression gets resolved.
+    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'run analysis' && 'Mago (ignored label event)' || 'Mago' }}
+    if: >-
+      contains(github.event.pull_request.labels.*.name, 'run analysis')
+      && (github.event.action != 'labeled' || github.event.label.name == 'run analysis')
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
 
     runs-on: ubuntu-latest
 
