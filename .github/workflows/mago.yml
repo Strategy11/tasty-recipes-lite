@@ -39,3 +39,31 @@ jobs:
 
       - name: "🔎 Mago Analyze"
         run: ./bin/mago analyze
+
+  mago-mirror:
+    # A label event for another label still starts a new run of this workflow, and the
+    # PR only shows the newest run, which would hide the real result above. This job
+    # repeats the latest real "Mago" result on the commit under the same name.
+    # When skipped, it shows its expression text as the name, like the job above.
+    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'run analysis' && 'Mago' || 'Mago (mirror skipped)' }}
+    if: >-
+      github.event.action == 'labeled'
+      && github.event.label.name != 'run analysis'
+      && contains(github.event.pull_request.labels.*.name, 'run analysis')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Report latest Mago result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK_NAME: Mago
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: .github/scripts/mirror-check.sh
