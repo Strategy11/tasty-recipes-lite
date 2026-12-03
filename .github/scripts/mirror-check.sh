@@ -15,15 +15,23 @@ set -euo pipefail
 poll_seconds=20
 missing_grace_seconds=180
 started=$(date +%s)
-encoded_name=$(jq -rn --arg name "$CHECK_NAME" '$name | @uri')
 
+# Mirror runs also report under CHECK_NAME, so they are left out: in a mirror run the
+# real job is skipped and named after its unevaluated expression, which contains
+# "'CHECK_NAME (ignored label event)'". Waiting on another mirror would deadlock.
 latest_real_check() {
 	gh api --paginate \
-		"repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?check_name=$encoded_name&filter=all&per_page=100" \
+		"repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?filter=all&per_page=100" \
 		--jq '.check_runs[]' |
-		jq -rs --arg own_run "/actions/runs/$RUN_ID/" '
-			map(
-				select(.html_url | contains($own_run) | not)
+		jq -rs \
+			--arg name "$CHECK_NAME" \
+			--arg skipped_real_job "'$CHECK_NAME (ignored label event)'" \
+			--arg own_run "/actions/runs/$RUN_ID/" '
+			(map(select(.name | contains($skipped_real_job)) | .check_suite.id) | unique) as $mirror_suites
+			| map(
+				select(.name == $name)
+				| select(.html_url | contains($own_run) | not)
+				| select(.check_suite.id as $suite | $mirror_suites | index($suite) | not)
 				| select(.conclusion != "skipped" and .conclusion != "cancelled")
 			)
 			| sort_by(.started_at)
