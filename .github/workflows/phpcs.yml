@@ -3,38 +3,55 @@ on:
     types: [ opened, labeled, synchronize ]
 
 name: Inspections
+run-name: ${{ github.event.action == 'labeled' && github.event.label.name != 'run analysis' && format('[mirror] {0}', github.event.pull_request.title) || github.event.pull_request.title }}
 jobs:
   runPHPCSInspection:
-    # Skipped jobs don't evaluate this expression and show its source text as the
-    # check name, so a skipped run can't replace the real check's result on the PR.
-    # Keep the github.event reference: a constant-only expression gets resolved.
-    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'run analysis' && 'Run PHPCS inspection (ignored label event)' || 'Run PHPCS inspection' }}
-    if: >-
-      contains(github.event.pull_request.labels.*.name, 'run analysis')
-      && (github.event.action != 'labeled' || github.event.label.name == 'run analysis')
+    # A label event for another label still starts a new run, and the PR only shows the
+    # newest run per workflow. In that run the job repeats the latest real result on the
+    # commit instead of running again, so the PR keeps showing it.
+    name: Run PHPCS inspection
+    if: contains(github.event.pull_request.labels.*.name, 'run analysis')
+    env:
+      MIRROR: ${{ github.event.action == 'labeled' && github.event.label.name != 'run analysis' }}
+    permissions:
+      actions: read
+      checks: read
+      contents: read
     concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}
+      group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'run analysis' && format('-mirror-{0}', github.run_id) || '' }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
+      - name: Report earlier Run PHPCS inspection result
+        if: env.MIRROR == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK_NAME: Run PHPCS inspection
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: .github/scripts/mirror-check.sh
+
       - name: Configure SSH for GitHub
+        if: env.MIRROR != 'true'
         run: |
           mkdir -p ~/.ssh
           ssh-keyscan github.com >> ~/.ssh/known_hosts
 
       - name: Setup PHP with Composer cache
+        if: env.MIRROR != 'true'
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.1'
           tools: composer:v2
 
       - name: Get Composer cache directory
+        if: env.MIRROR != 'true'
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
 
       - name: Cache Composer dependencies
+        if: env.MIRROR != 'true'
         uses: actions/cache@v4
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
@@ -42,60 +59,40 @@ jobs:
           restore-keys: ${{ runner.os }}-composer-
 
       - name: Install Composer Dependencies
+        if: env.MIRROR != 'true'
         env:
           COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GH_TOKEN }}"}}'
         run: composer install --dev --prefer-dist --no-progress
 
       - name: Setup pnpm
+        if: env.MIRROR != 'true'
         uses: pnpm/action-setup@v4
         with:
           version: 11.5.3
 
       - name: Setup Node with caching
+        if: env.MIRROR != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22.13
           cache: 'pnpm'
 
       - name: Install NPM Dependencies
+        if: env.MIRROR != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: PHPCS check
+        if: env.MIRROR != 'true'
         run: ./vendor/bin/phpcs --parallel=10 ./
 
       - name: PHPStan
+        if: env.MIRROR != 'true'
         run: composer phpstan
 
       - name: phpcsfixer
+        if: env.MIRROR != 'true'
         run: composer phpcsfixer
 
       - name: Javascript Lint
+        if: env.MIRROR != 'true'
         run: pnpm run lint
-
-  runPHPCSInspection-mirror:
-    # A label event for another label still starts a new run of this workflow, and the
-    # PR only shows the newest run, which would hide the real result above. This job
-    # repeats the latest real "Run PHPCS inspection" result on the commit under the same name.
-    # When skipped, it shows its expression text as the name, like the job above.
-    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'run analysis' && 'Run PHPCS inspection' || 'Run PHPCS inspection (mirror skipped)' }}
-    if: >-
-      github.event.action == 'labeled'
-      && github.event.label.name != 'run analysis'
-      && contains(github.event.pull_request.labels.*.name, 'run analysis')
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      checks: read
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: .github/scripts
-
-      - name: Report latest Run PHPCS inspection result
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CHECK_NAME: Run PHPCS inspection
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          RUN_ID: ${{ github.run_id }}
-        run: .github/scripts/mirror-check.sh

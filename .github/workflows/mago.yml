@@ -3,17 +3,22 @@ on:
     types: [ opened, labeled, synchronize ]
 
 name: Mago Code Analysis and Linting
+run-name: ${{ github.event.action == 'labeled' && github.event.label.name != 'run analysis' && format('[mirror] {0}', github.event.pull_request.title) || github.event.pull_request.title }}
 jobs:
   mago:
-    # Skipped jobs don't evaluate this expression and show its source text as the
-    # check name, so a skipped run can't replace the real check's result on the PR.
-    # Keep the github.event reference: a constant-only expression gets resolved.
-    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'run analysis' && 'Mago (ignored label event)' || 'Mago' }}
-    if: >-
-      contains(github.event.pull_request.labels.*.name, 'run analysis')
-      && (github.event.action != 'labeled' || github.event.label.name == 'run analysis')
+    # A label event for another label still starts a new run, and the PR only shows the
+    # newest run per workflow. In that run the job repeats the latest real result on the
+    # commit instead of running again, so the PR keeps showing it.
+    name: Mago
+    if: contains(github.event.pull_request.labels.*.name, 'run analysis')
+    env:
+      MIRROR: ${{ github.event.action == 'labeled' && github.event.label.name != 'run analysis' }}
+    permissions:
+      actions: read
+      checks: read
+      contents: read
     concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}
+      group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'run analysis' && format('-mirror-{0}', github.run_id) || '' }}
       cancel-in-progress: true
 
     runs-on: ubuntu-latest
@@ -22,12 +27,22 @@ jobs:
       - name: "📥 Fetching Repository Contents"
         uses: actions/checkout@v4.1.1
 
+      - name: Report earlier Mago result
+        if: env.MIRROR == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK_NAME: Mago
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: .github/scripts/mirror-check.sh
+
       - name: Install dependencies
+        if: env.MIRROR != 'true'
         env:
           COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GH_TOKEN }}"}}'
         run: composer install --dev --prefer-dist --no-progress
 
       - name: "⚡ Install Mago"
+        if: env.MIRROR != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -35,35 +50,9 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://carthage.software/mago.sh | bash -s -- --install-dir=bin --version=1.30.0
 
       - name: "✅ Mago Lint"
+        if: env.MIRROR != 'true'
         run: ./bin/mago lint
 
       - name: "🔎 Mago Analyze"
+        if: env.MIRROR != 'true'
         run: ./bin/mago analyze
-
-  mago-mirror:
-    # A label event for another label still starts a new run of this workflow, and the
-    # PR only shows the newest run, which would hide the real result above. This job
-    # repeats the latest real "Mago" result on the commit under the same name.
-    # When skipped, it shows its expression text as the name, like the job above.
-    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'run analysis' && 'Mago' || 'Mago (mirror skipped)' }}
-    if: >-
-      github.event.action == 'labeled'
-      && github.event.label.name != 'run analysis'
-      && contains(github.event.pull_request.labels.*.name, 'run analysis')
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      checks: read
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: .github/scripts
-
-      - name: Report latest Mago result
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CHECK_NAME: Mago
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          RUN_ID: ${{ github.run_id }}
-        run: .github/scripts/mirror-check.sh

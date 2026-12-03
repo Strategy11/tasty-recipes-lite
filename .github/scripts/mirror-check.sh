@@ -6,32 +6,35 @@
 # GitHub only shows the newest run per workflow. This script lets that new run
 # repeat the earlier result under the same check name instead of hiding it.
 #
-# Env: CHECK_NAME, HEAD_SHA, RUN_ID, GITHUB_REPOSITORY, GH_TOKEN.
+# Env: CHECK_NAME, HEAD_SHA, GITHUB_REPOSITORY, GH_TOKEN.
 
 set -euo pipefail
 
-: "${CHECK_NAME:?}" "${HEAD_SHA:?}" "${RUN_ID:?}" "${GITHUB_REPOSITORY:?}"
+: "${CHECK_NAME:?}" "${HEAD_SHA:?}" "${GITHUB_REPOSITORY:?}"
 
 poll_seconds=20
 missing_grace_seconds=180
 started=$(date +%s)
 
-# Mirror runs also report under CHECK_NAME, so they are left out: in a mirror run the
-# real job is skipped and named after its unevaluated expression, which contains
-# "'CHECK_NAME (ignored label event)'". Waiting on another mirror would deadlock.
+# Mirror runs report under CHECK_NAME too, so they are left out: their workflow
+# run-name starts with "[mirror] ". Waiting on another mirror would deadlock.
+mirror_run_ids() {
+	gh api --paginate \
+		"repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$HEAD_SHA&per_page=100" \
+		--jq '.workflow_runs[] | select(.display_title | startswith("[mirror] ")) | .id' |
+		jq -sc .
+}
+
 latest_real_check() {
+	local mirrors
+	mirrors=$(mirror_run_ids)
 	gh api --paginate \
 		"repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?filter=all&per_page=100" \
 		--jq '.check_runs[]' |
-		jq -rs \
-			--arg name "$CHECK_NAME" \
-			--arg skipped_real_job "'$CHECK_NAME (ignored label event)'" \
-			--arg own_run "/actions/runs/$RUN_ID/" '
-			(map(select(.name | contains($skipped_real_job)) | .check_suite.id) | unique) as $mirror_suites
-			| map(
+		jq -rs --arg name "$CHECK_NAME" --argjson mirrors "$mirrors" '
+			map(
 				select(.name == $name)
-				| select(.html_url | contains($own_run) | not)
-				| select(.check_suite.id as $suite | $mirror_suites | index($suite) | not)
+				| select(.html_url | capture("/actions/runs/(?<id>[0-9]+)/") | .id | tonumber | IN($mirrors[]) | not)
 				| select(.conclusion != "skipped" and .conclusion != "cancelled")
 			)
 			| sort_by(.started_at)
