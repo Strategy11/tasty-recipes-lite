@@ -302,6 +302,12 @@ export const RecipeForm = ( {
 			...( showNutritionGroup ? nutritionAttributes : {} ),
 		} ).filter( ( [ , field ] ) => ! field.is_pro )
 	);
+	// Text read by the AI never fills nutrition, so it can't make up nutrition facts.
+	const aiDetailFields = Object.fromEntries(
+		Object.entries( pasteDetailFields ).filter(
+			( [ name ] ) => ! ( name in nutritionAttributes )
+		)
+	);
 	// Fills the form with new values in one step that the notice can undo.
 	const fillRecipe = ( values, { message = '', origin = 'paste' } = {} ) => {
 		const filled = Object.keys( values );
@@ -355,7 +361,7 @@ export const RecipeForm = ( {
 		const { values, stats } = parseRecipeFields(
 			{ html: '', text },
 			'photo',
-			{ sections: pasteSections, detailFields: pasteDetailFields }
+			{ sections: pasteSections, detailFields: aiDetailFields }
 		);
 
 		if ( ! Object.keys( values ).length ) {
@@ -540,7 +546,11 @@ export const RecipeForm = ( {
 			{ 'paste' === view && (
 				<PasteRecipePanel
 					sections={ pasteSections }
-					detailFields={ pasteDetailFields }
+					detailFields={
+						'photo' === quickCreate.pastePrefill.source
+							? aiDetailFields
+							: pasteDetailFields
+					}
 					labels={ typeSettings.pasteLabels }
 					initialText={ quickCreate.pastePrefill.text }
 					initialSource={ quickCreate.pastePrefill.source }
