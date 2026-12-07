@@ -154,6 +154,29 @@ class Tasty_Recipes_Converter_Testcase extends Tasty_Recipes_Testcase {
 			$this->assertEmpty( $image_url );
 		}
 		unset( $expected['image_sizes'], $recipe_json['image_sizes'], $recipe_json['image_id'], $recipe_json['nutrifox_sync'] );
+		$this->normalize_markup_fields( $expected, $recipe_json );
 		$this->assertEquals( $expected, $recipe_json );
+	}
+
+	/**
+	 * Normalizes markup fields on both sides, so WordPress serialization differences don't fail the comparison.
+	 *
+	 * @since x.x
+	 *
+	 * @param array $expected Expected recipe data.
+	 * @param array $actual   Converted recipe data.
+	 *
+	 * @return void
+	 */
+	private function normalize_markup_fields( &$expected, &$actual ) {
+		foreach ( $expected as $key => $value ) {
+			if ( ! is_string( $value ) || ! isset( $actual[ $key ] ) || ! is_string( $actual[ $key ] ) ) {
+				continue;
+			}
+			if ( str_contains( $value, '<' ) || str_contains( $actual[ $key ], '<' ) ) {
+				$expected[ $key ] = $this->normalize_html( $value );
+				$actual[ $key ]   = $this->normalize_html( $actual[ $key ] );
+			}
+		}
 	}
 }

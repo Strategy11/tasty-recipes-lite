@@ -29,7 +29,7 @@ class Test_Shortcode extends Tasty_Recipes_Testcase {
 		);
 		$dom      = $this->get_dom( $rendered );
 		$this->assertStringContainsString( 'class="tasty-recipes tasty-recipes-' . $recipe->get_id() . ' tasty-recipes-display tasty-recipes-has-image foobar custom-class"', $rendered );
-		$this->assertStringContainsString( 'West Indian Beans &#038; Coconut Rice', $rendered );
+		$this->assertSame( 'West Indian Beans & Coconut Rice', qp( $dom, 'h2.tasty-recipes-title' )->text() );
 		$this->assertStringContainsString(
 			'Moosewood Restaurant Simple Suppers',
 			qp( $dom, 'span.tasty-recipes-author-name' )->text()
@@ -80,14 +80,14 @@ class Test_Shortcode extends Tasty_Recipes_Testcase {
 		$recipe = $this->create_mock_recipe_with_image();
 		update_option( Tasty_Recipes::DEFAULT_AUTHOR_LINK_OPTION, 'https://pinchofyum.com' );
 		$rendered = Shortcodes::render_tasty_recipe_shortcode( array( 'id' => $recipe->get_id() ) );
-		$this->assertStringContainsString( '<a data-tasty-recipes-customization="detail-value-color.color" class="tasty-recipes-author-name" href="https://pinchofyum.com">Moosewood Restaurant Simple Suppers</a>', $rendered );
+		$this->assertHtmlContains( '<a data-tasty-recipes-customization="detail-value-color.color" class="tasty-recipes-author-name" href="https://pinchofyum.com">Moosewood Restaurant Simple Suppers</a>', $rendered );
 		$rendered = Shortcodes::render_tasty_recipe_shortcode(
 			array(
 				'id'          => $recipe->get_id(),
 				'author_link' => 'https://apple.com',
 			)
 		);
-		$this->assertStringContainsString( '<a data-tasty-recipes-customization="detail-value-color.color" class="tasty-recipes-author-name" href="https://apple.com">Moosewood Restaurant Simple Suppers</a>', $rendered );
+		$this->assertHtmlContains( '<a data-tasty-recipes-customization="detail-value-color.color" class="tasty-recipes-author-name" href="https://apple.com">Moosewood Restaurant Simple Suppers</a>', $rendered );
 	}
 
 	/**
@@ -110,7 +110,7 @@ class Test_Shortcode extends Tasty_Recipes_Testcase {
 		$this->prime_basic_test_post();
 		$recipe   = $this->create_mock_recipe_with_ratings();
 		$rendered = Shortcodes::render_tasty_recipe_shortcode( array( 'id' => $recipe->get_id() ) );
-		$this->assertStringContainsString( '<span data-tasty-recipes-customization="detail-label-color.color" class="rating-label">', $rendered );
+		$this->assertSame( 1, qp( $this->get_dom( $rendered ), 'span.rating-label[data-tasty-recipes-customization="detail-label-color.color"]' )->count() );
 		$this->assertStringContainsString( '<span class="average">2.8</span>', $rendered );
 		$this->assertStringContainsString( '<span class="count">5</span>', $rendered );
 	}
@@ -127,7 +127,7 @@ class Test_Shortcode extends Tasty_Recipes_Testcase {
 EOT;
 		$rendered = Shortcodes::render_tasty_recipe_shortcode( array( 'id' => $recipe->get_id() ) );
 		$this->assertStringContainsString( $expected, $rendered );
-		$this->assertStringContainsString( '<iframe class="fitvidsignore" src="https://player.vimeo.com/video/261212868?app_id=122963" frameborder="0" title="One City: Many Futures / Ryan Hashagen, Gwen Shaw, &amp; Ben Chaney" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe>', $rendered );
+		$this->assertHtmlContains( '<iframe class="fitvidsignore" src="https://player.vimeo.com/video/261212868?app_id=122963" frameborder="0" title="One City: Many Futures / Ryan Hashagen, Gwen Shaw, &amp; Ben Chaney" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe>', $rendered );
 	}
 
 	/**

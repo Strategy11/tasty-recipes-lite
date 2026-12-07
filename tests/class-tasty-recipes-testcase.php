@@ -64,6 +64,68 @@ class Tasty_Recipes_Testcase extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Asserts that a HTML string contains equivalent markup, ignoring attribute order and entity encoding.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $needle   Expected HTML fragment.
+	 * @param string $haystack HTML to search in.
+	 * @param string $message  Optional failure message.
+	 *
+	 * @return void
+	 */
+	protected function assertHtmlContains( $needle, $haystack, $message = '' ) {
+		$this->assertStringContainsString( $this->normalize_html( $needle ), $this->normalize_html( $haystack ), $message );
+	}
+
+	/**
+	 * Re-serializes a HTML fragment with sorted attributes so equivalent markup compares equal.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $html HTML fragment.
+	 *
+	 * @return string
+	 */
+	protected function normalize_html( $html ) {
+		$html5    = new HTML5();
+		$fragment = $html5->loadHTMLFragment( $html );
+		$this->sort_html_attributes( $fragment );
+		return $html5->saveHTML( $fragment );
+	}
+
+	/**
+	 * Sorts the attributes of every element in a node tree by name.
+	 *
+	 * @since x.x
+	 *
+	 * @param DOMNode $node Root node.
+	 *
+	 * @return void
+	 */
+	private function sort_html_attributes( $node ) {
+		if ( $node instanceof DOMElement && $node->hasAttributes() ) {
+			$attributes = array();
+			foreach ( $node->attributes as $attribute ) {
+				$attributes[ $attribute->nodeName ] = $attribute; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			}
+			ksort( $attributes );
+
+			foreach ( $attributes as $attribute ) {
+				$node->removeAttributeNode( $attribute );
+			}
+			foreach ( $attributes as $attribute ) {
+				// The NS variant keeps the namespace of prefixed SVG attributes such as xlink:href.
+				$node->setAttributeNodeNS( $attribute );
+			}
+		}
+
+		foreach ( $node->childNodes as $child ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			$this->sort_html_attributes( $child );
+		}
+	}
+
+	/**
 	 * Primes a basic post to test against.
 	 */
 	protected function prime_basic_test_post() {
