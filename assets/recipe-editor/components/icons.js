@@ -396,3 +396,34 @@ export const MagicIcon = (
 		/>
 	</svg>
 );
+
+export const ClipboardIcon = (
+	<svg
+		xmlns="http://www.w3.org/2000/svg"
+		width="24"
+		height="24"
+		fill="none"
+		aria-hidden="true"
+	>
+		<path
+			stroke="currentColor"
+			d="M9 5.75H7.75a2 2 0 0 0-2 2v10.5a2 2 0 0 0 2 2h8.5a2 2 0 0 0 2-2V7.75a2 2 0 0 0-2-2H15m-6 0a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v.5a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1zm.75 5.5h4.5m-4.5 3.5h4.5"
+		/>
+	</svg>
+);
+
+export const CameraIcon = (
+	<svg
+		xmlns="http://www.w3.org/2000/svg"
+		width="24"
+		height="24"
+		fill="none"
+		aria-hidden="true"
+	>
+		<path
+			stroke="currentColor"
+			d="M4.75 9.25a2 2 0 0 1 2-2h1.5l1.25-2h5l1.25 2h1.5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6.75a2 2 0 0 1-2-2z"
+		/>
+		<circle cx="12" cy="13" r="3" stroke="currentColor" />
+	</svg>
+);

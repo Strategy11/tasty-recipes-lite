@@ -4,8 +4,11 @@ import generateNotices from './admin-notices';
 import TastyRecipesMetaBox from './metabox';
 import { RecipeIcon } from './icons';
 import { Edit } from './recipeBlock';
+import { BlockPlaceholder } from './recipeBlock/BlockPlaceholder';
 import metadata from './block.json';
 import '../scss/block-editor.scss';
+
+window.tastyRecipesBlockPlaceholder = BlockPlaceholder;
 
 registerBlockType( metadata.name, {
 	icon: RecipeIcon,
