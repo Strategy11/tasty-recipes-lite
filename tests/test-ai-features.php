@@ -473,4 +473,48 @@ class Test_AI_Features extends Tasty_Recipes_AI_Testcase {
 
 		$this->assertSame( 429, $this->dispatch( 'POST', '/ai/recipe-from-image' )->get_status() );
 	}
+
+	/**
+	 * Photos declaring more pixels than the server can decode are refused
+	 * from their header, before any image editor loads them.
+	 *
+	 * @return void
+	 */
+	public function test_photo_dimensions_are_limited() {
+		$check = new ReflectionMethod( Recipe_Image::class, 'check_dimensions' );
+		$check->setAccessible( true );
+
+		$huge   = $this->make_png_header( 20000, 20000 );
+		$normal = $this->make_png_header( 4000, 3000 );
+
+		$error = $check->invoke( null, $huge );
+		$this->assertWPError( $error );
+		$this->assertSame( 'tasty_recipes_ai_image_too_many_pixels', $error->get_error_code() );
+		$this->assertSame( 413, $error->get_error_data()['status'] );
+
+		$this->assertTrue( $check->invoke( null, $normal ) );
+		$this->assertTrue( $check->invoke( null, __DIR__ . '/data/canola.jpg' ) );
+		$this->assertTrue( $check->invoke( null, __DIR__ . '/data/divy-post-1.txt' ), 'Unreadable dimensions are left to the image editor.' );
+
+		wp_delete_file( $huge );
+		wp_delete_file( $normal );
+	}
+
+	/**
+	 * Writes a PNG file whose header declares the given size.
+	 *
+	 * @param int $width  Declared width.
+	 * @param int $height Declared height.
+	 *
+	 * @return string File path.
+	 */
+	private function make_png_header( $width, $height ) {
+		$ihdr = 'IHDR' . pack( 'NNCCCCC', $width, $height, 8, 2, 0, 0, 0 );
+		$png  = "\x89PNG\r\n\x1a\n" . pack( 'N', 13 ) . $ihdr . pack( 'N', crc32( $ihdr ) );
+		$path = wp_tempnam( 'tasty-recipes-test.png' );
+
+		file_put_contents( $path, $png ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+
+		return $path;
+	}
 }

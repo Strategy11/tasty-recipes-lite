@@ -50,6 +50,15 @@ final class Recipe_Image {
 	const MAX_DIMENSION = 2000;
 
 	/**
+	 * Most pixels a photo may have, since the image editor decodes the full bitmap into memory.
+	 *
+	 * @since x.x
+	 *
+	 * @var int
+	 */
+	const MAX_PIXELS = 50000000;
+
+	/**
 	 * Image types accepted from the browser.
 	 *
 	 * @since x.x
@@ -265,6 +274,12 @@ PROMPT;
 			return $invalid;
 		}
 
+		$too_large = self::check_dimensions( $path );
+
+		if ( is_wp_error( $too_large ) ) {
+			return $too_large;
+		}
+
 		$scaled = self::scale_down( $path );
 
 		if ( $scaled ) {
@@ -284,6 +299,38 @@ PROMPT;
 			'tasty_recipes_ai_image_unreadable',
 			__( 'This photo couldn’t be prepared. Try a JPG or PNG under 4 MB.', 'tasty-recipes-lite' ),
 			array( 'status' => 400 )
+		);
+	}
+
+	/**
+	 * Refuses photos with more pixels than the server can safely decode.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $path Image file.
+	 *
+	 * @return true|WP_Error
+	 */
+	private static function check_dimensions( $path ) {
+		$size = wp_getimagesize( $path );
+
+		// Some servers can't read HEIC dimensions; those photos are left to the image editor.
+		if ( ! $size || empty( $size[0] ) || empty( $size[1] ) ) {
+			return true;
+		}
+
+		if ( (int) $size[0] * (int) $size[1] <= self::MAX_PIXELS ) {
+			return true;
+		}
+
+		return new WP_Error(
+			'tasty_recipes_ai_image_too_many_pixels',
+			sprintf(
+				/* translators: %d: maximum photo size in megapixels, such as 50. */
+				__( 'That photo’s dimensions are too large to process. Use a photo under %d megapixels, or resize it and try again.', 'tasty-recipes-lite' ),
+				self::MAX_PIXELS / 1000000
+			),
+			array( 'status' => 413 )
 		);
 	}
 
