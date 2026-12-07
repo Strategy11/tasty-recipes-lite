@@ -102,7 +102,7 @@ describe( 'Recipe Block', () => {
 					cy.contains( 'button', 'Create new recipe' ).should(
 						'be.visible'
 					);
-					cy.contains( 'button', 'Paste a recipe' ).should(
+					cy.contains( 'button', 'Quick create' ).should(
 						'be.visible'
 					);
 					cy.contains(
@@ -112,7 +112,7 @@ describe( 'Recipe Block', () => {
 				} );
 		} );
 
-		it( 'should open the paste panel from Paste a recipe', () => {
+		it( 'should open the paste panel from Quick create', () => {
 			cy.visit( '/wp-admin/post-new.php' );
 			cy.closeWelcomeGuide();
 
@@ -120,8 +120,12 @@ describe( 'Recipe Block', () => {
 
 			cy.getBlockEditor()
 				.find( '.tasty-recipes-block-placeholder-buttons' )
-				.contains( 'button', 'Paste a recipe' )
+				.contains( 'button', 'Quick create' )
 				.click();
+			cy.contains(
+				'.tasty-recipes-quick-create__menu button',
+				'Paste a recipe'
+			).click();
 
 			cy.get( '.tasty-recipes-modal', { timeout: 10000 } ).should(
 				'be.visible'
