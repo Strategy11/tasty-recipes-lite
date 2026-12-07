@@ -6,14 +6,18 @@ import {
 } from './details';
 import { getPastedLines } from './lines';
 import { buildFieldHtml, mergeSectionLines } from './build';
-import { isSubheading, matchSectionHeading } from './sections';
+import {
+	isSubheading,
+	matchSectionHeading,
+	stripLeadingEmoji,
+} from './sections';
 
 export const UNSORTED = 'unsorted';
 
 const SENTENCE_END_PATTERN = /[.!?]$/;
 const INLINE_SECTION_PATTERN = /^([^:]{2,40}):\s*(\S.*)$/;
 const GENERIC_RICH_HEADING_PATTERN =
-	/^((recipe|cook('|’)?s|chef('|’)?s|kitchen|short)\s+)?(notes?|tips?|description|summary|introduction|intro)\s*:?$/i;
+	/^((recipe|cook('|’)?s|chef('|’)?s|kitchen|short)\s+)?(notes?|tips?|tips (and|&) notes|notes (and|&) tips|description|summary|introduction|intro)\s*:?$/i;
 const QUANTITY_PATTERN =
 	/^([\d½⅓⅔¼¾⅛⅜⅝⅞]|(a|an|one|two|three|four|half|pinch|dash|handful|few)\b)/i;
 
@@ -143,7 +147,7 @@ export const parseRecipe = ( input, { sections, detailFields } ) => {
 				return;
 			}
 
-			openChunk( section, line.text, line.headingLevel );
+			openChunk( section, stripLeadingEmoji( line.text ), line.headingLevel );
 			return;
 		}
 
