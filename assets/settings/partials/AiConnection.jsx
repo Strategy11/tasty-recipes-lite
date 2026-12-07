@@ -32,6 +32,10 @@ export const AiConnection = ( { initialStatus } ) => {
 		( item ) => item.id === status.provider
 	);
 	const usesConstant = Boolean( providerInfo.hasConstantKey );
+	const providerHelp = __(
+		'Used to fill the editor from a photo and to update content from a prompt. The text and photos you submit are sent to the provider you choose, and usage is billed to your own API account with that provider.',
+		'tasty-recipes-lite'
+	);
 
 	// Move focus into the dropdown when it opens, so clicking away or pressing
 	// Escape (handled on its wrapper) returns to the text view.
@@ -203,6 +207,7 @@ export const AiConnection = ( { initialStatus } ) => {
 				<FormField
 					id="tasty-recipes-ai-provider-status"
 					label={ __( 'Provider', 'tasty-recipes-lite' ) }
+					helper={ providerHelp }
 				>
 					<div className="tasty-recipes-ai-connected">
 						<span className="tasty-recipes-ai-connected-name">
@@ -335,6 +340,7 @@ export const AiConnection = ( { initialStatus } ) => {
 				id="tasty-recipes-ai-provider"
 				label={ __( 'Provider', 'tasty-recipes-lite' ) }
 				variant="top-label"
+				helper={ providerHelp }
 				options={ status.providers.map( ( item ) => ( {
 					value: item.id,
 					label: item.label,
