@@ -364,7 +364,7 @@ export const AiConnection = ( { initialStatus } ) => {
 							id="tasty-recipes-ai-api-key"
 							type="password"
 							value={ apiKey }
-							autoComplete="off"
+							autoComplete="new-password"
 							spellCheck={ false }
 							placeholder={ __(
 								'Paste your API key',
