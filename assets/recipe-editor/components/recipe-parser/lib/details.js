@@ -75,6 +75,9 @@ const MAX_VALUE_LENGTH = {
 // Bare "Serves 4" / "Makes 12 cookies" lines without a colon.
 const BARE_YIELD_PATTERN = /^(serves|makes|yields?)\s+(\d.*)$/i;
 
+// "Serves 4 | Prep: 10 mins | Cook: 8 mins" lists several details on a line.
+const DETAIL_SEPARATOR_PATTERN = /\s+[|•·]\s+/;
+
 const escapeRegExp = value => value.replaceAll( /[.*+?^${}()|[\]\\]/g, String.raw`\$&` );
 
 const normalizeLabel = value =>
@@ -189,9 +192,17 @@ export const parseDetailLine = (
 		return null;
 	}
 
-	const bareYield = text.match( BARE_YIELD_PATTERN );
-	if ( bareYield && text.length <= 40 && matcher.labels.yield ) {
-		return [ { name: 'yield', value: cleanValue( bareYield[ 2 ] ) } ];
+	const [ first, ...rest ] = text.split( DETAIL_SEPARATOR_PATTERN );
+	const bareYield = first.match( BARE_YIELD_PATTERN );
+	if ( bareYield && first.length <= 40 && matcher.labels.yield ) {
+		const restPairs = rest.length
+			? parseDetailLine( matcher, rest.join( ' | ' ), { allowBareValues } )
+			: null;
+
+		return [
+			{ name: 'yield', value: cleanValue( bareYield[ 2 ] ) },
+			...( restPairs || [] ),
+		];
 	}
 
 	if ( allowBareValues ) {
