@@ -580,6 +580,7 @@ describe( 'Recipe AI', () => {
 				entry_point: 'block_placeholder',
 				recipe_type: 'recipe',
 			} );
+			closeModal();
 		} );
 
 		it( 'should show the error above the form when a photo can’t be read', () => {
@@ -606,6 +607,10 @@ describe( 'Recipe AI', () => {
 				success: false,
 				error_code: 'tasty_recipes_ai_no_recipe',
 			} );
+
+			cy.get( '.tasty-recipes-photo-notice__close' ).click();
+			cy.get( '.tasty-recipes-photo-notice' ).should( 'not.exist' );
+			closeModal();
 		} );
 
 		it( 'should update the recipe from a prompt and undo it', () => {
@@ -679,6 +684,305 @@ describe( 'Recipe AI', () => {
 			} );
 
 			cy.get( '.tasty-recipes-modal-close' ).click( { force: true } );
+		} );
+	} );
+
+	describe( 'with a connection, more flows', () => {
+		const recipeText =
+			'Lemon Pancakes\n\nIngredients\n1 cup flour\n\nInstructions\n1. Cook it.';
+
+		before( () => {
+			seedConnection();
+		} );
+
+		it( 'should read a photo picked from the modal header', () => {
+			cy.intercept( 'POST', aiRoute( 'recipe-from-image' ), {
+				statusCode: 200,
+				body: { text: recipeText },
+			} ).as( 'photo' );
+
+			openCreateModal();
+			stubPhotoDialog();
+			openQuickCreateInModal();
+			cy.contains( '.tasty-recipes-quick-create__action', 'Upload a written recipe' ).click();
+			cy.get( '@pickPhoto' ).should( 'have.been.calledOnce' );
+			cy.get( '.tasty-recipes-quick-create__menu' ).should( 'not.exist' );
+
+			modalPhotoInput().selectFile( 'tests/data/canola.jpg', { force: true } );
+			cy.wait( '@photo' );
+
+			cy.get( 'input#title' ).should( 'have.value', 'Lemon Pancakes' );
+			cy.get( '@track' ).should( 'have.been.calledWithMatch', 'recipe_paste_parsed', {
+				source: 'photo',
+				entry_point: 'modal_header',
+			} );
+
+			closeModal();
+		} );
+
+		it( 'should disable Quick create while reading and cancel the read', () => {
+			cy.intercept( 'POST', aiRoute( 'recipe-from-image' ), {
+				delay: 5000,
+				statusCode: 200,
+				body: { text: recipeText },
+			} ).as( 'photo' );
+
+			openCreateModal();
+			cy.get( 'input#title' ).type( 'Untouched' );
+			modalPhotoInput().selectFile( 'tests/data/canola.jpg', { force: true } );
+
+			cy.get( '.tasty-recipes-photo-notice' ).should(
+				'contain',
+				'Reading your recipe with gpt-4o'
+			);
+			cy.get( '.tasty-recipes-photo-notice__preview' ).should( 'be.visible' );
+			cy.get( '.tasty-recipes-quick-action' ).should( 'be.disabled' );
+
+			cy.contains( '.tasty-recipes-photo-notice button', 'Cancel' ).click();
+
+			cy.get( '.tasty-recipes-photo-notice' ).should( 'not.exist' );
+			cy.get( '.tasty-recipes-quick-action' ).should( 'be.enabled' );
+			cy.get( 'input#title' ).should( 'have.value', 'Untouched' );
+			cy.get( '@track' ).should( 'have.been.calledWithMatch', 'recipe_photo_read', {
+				success: false,
+				error_code: 'cancelled',
+			} );
+
+			closeModal();
+		} );
+
+		it( 'should try another photo after an error', () => {
+			cy.intercept( 'POST', aiRoute( 'recipe-from-image' ), {
+				times: 1,
+				statusCode: 422,
+				body: {
+					code: 'tasty_recipes_ai_no_recipe',
+					message: 'We couldn’t find a recipe in that photo.',
+					data: { status: 422 },
+				},
+			} ).as( 'badPhoto' );
+
+			openCreateModal();
+			stubPhotoDialog();
+			modalPhotoInput().selectFile( 'tests/data/canola.jpg', { force: true } );
+			cy.wait( '@badPhoto' );
+
+			cy.contains( '.tasty-recipes-photo-notice button', 'Try another photo' ).click();
+			cy.get( '@pickPhoto' ).should( 'have.been.calledOnce' );
+
+			cy.intercept( 'POST', aiRoute( 'recipe-from-image' ), {
+				statusCode: 200,
+				body: { text: recipeText },
+			} ).as( 'goodPhoto' );
+			modalPhotoInput().selectFile( 'tests/data/canola.jpg', { force: true } );
+			cy.wait( '@goodPhoto' );
+
+			cy.get( '.tasty-recipes-photo-notice' ).should( 'not.exist' );
+			cy.get( 'input#title' ).should( 'have.value', 'Lemon Pancakes' );
+
+			closeModal();
+		} );
+
+		it( 'should open the paste panel with the text when a photo has no recipe fields', () => {
+			cy.intercept( 'POST', aiRoute( 'recipe-from-image' ), {
+				statusCode: 200,
+				body: { text: 'Nutrition Facts\nAmount per serving' },
+			} ).as( 'photo' );
+
+			uploadPhotoFromBlock();
+			cy.wait( '@photo' );
+
+			cy.get( '.tasty-recipes-paste-panel__input' ).should(
+				'contain.value',
+				'Nutrition Facts'
+			);
+			cy.get( '.tasty-recipes-paste-panel__error' ).should( 'be.visible' );
+			cy.get( '@track' ).should( 'have.been.calledWithMatch', 'recipe_paste_empty', {
+				source: 'photo',
+			} );
+
+			cy.contains( '.tasty-recipes-paste-panel button', 'Cancel' ).click();
+			closeModal();
+		} );
+
+		it( 'should reject a file that isn’t a photo without sending it', () => {
+			cy.intercept( 'POST', aiRoute( 'recipe-from-image' ) ).as( 'photo' );
+
+			openBlockPlaceholder();
+			cy.getBlockEditor()
+				.find( '.tasty-recipes-block-placeholder-buttons input[type="file"]', {
+					timeout: 10_000,
+				} )
+				.selectFile(
+					{
+						contents: Cypress.Buffer.from( 'not a photo' ),
+						fileName: 'recipe.txt',
+						mimeType: 'text/plain',
+					},
+					{ force: true }
+				);
+
+			cy.get( '.tasty-recipes-photo-notice.is-error' ).should(
+				'contain',
+				'Upload a JPG, PNG, WebP or HEIC photo'
+			);
+			cy.get( '@track' ).should( 'have.been.calledWithMatch', 'recipe_photo_read', {
+				success: false,
+				error_code: 'bad_type',
+			} );
+			cy.get( '@photo.all' ).should( 'have.length', 0 );
+
+			closeModal();
+		} );
+
+		it( 'should reject a photo over the upload limit without sending it', () => {
+			cy.intercept( 'POST', aiRoute( 'recipe-from-image' ) ).as( 'photo' );
+
+			openBlockPlaceholder();
+			setEditorAi( { maxUploadSize: 10, maxUploadLabel: '10 B' } );
+			cy.getBlockEditor()
+				.find( '.tasty-recipes-block-placeholder-buttons input[type="file"]', {
+					timeout: 10_000,
+				} )
+				.selectFile( 'tests/data/canola.jpg', { force: true } );
+
+			cy.get( '.tasty-recipes-photo-notice.is-error' ).should(
+				'contain',
+				'Upload one under 10 B'
+			);
+			cy.get( '@track' ).should( 'have.been.calledWithMatch', 'recipe_photo_read', {
+				success: false,
+				error_code: 'too_large',
+			} );
+			cy.get( '@photo.all' ).should( 'have.length', 0 );
+
+			closeModal();
+		} );
+
+		it( 'should describe a recipe from the block placeholder', () => {
+			cy.intercept( 'POST', aiRoute( 'recipe-assist' ), {
+				statusCode: 200,
+				body: { fields: { title: 'Lemon Chicken' } },
+			} ).as( 'assist' );
+
+			openBlockPlaceholder();
+			openQuickCreateInBlock();
+			cy.contains( '.tasty-recipes-quick-create__menu button', 'Describe a recipe' ).click();
+
+			cy.get( '.tasty-recipes-ai-assist__input', { timeout: 10_000 } ).should(
+				'have.attr',
+				'aria-label',
+				'Describe the recipe to write'
+			);
+			cy.get( '.tasty-recipes-ai-assist__input' ).type( 'A one-pan lemon chicken' );
+			cy.contains( '.tasty-recipes-ai-assist button', 'Generate' ).click();
+			cy.wait( '@assist' );
+
+			cy.get( 'input#title' ).should( 'have.value', 'Lemon Chicken' );
+			cy.get( '.tasty-recipes-paste-notice' ).should( 'contain', 'Updated 1 field.' );
+
+			closeModal();
+		} );
+
+		it( 'should update an existing recipe from Quick edit', () => {
+			cy.intercept( 'POST', aiRoute( 'recipe-assist' ), {
+				statusCode: 200,
+				body: { fields: { title: 'Quick Edit Vegan Chili' } },
+			} ).as( 'assist' );
+			cy.createTastyRecipe( { title: 'Quick Edit Chili' } );
+			openEditModal( 'Quick Edit Chili' );
+
+			cy.contains( '.tasty-recipes-quick-action', 'Quick edit' ).click();
+			cy.get( '.tasty-recipes-ai-assist__input' ).should(
+				'have.attr',
+				'aria-label',
+				'What should the AI change in this recipe?'
+			);
+
+			// The header button toggles the panel.
+			cy.contains( '.tasty-recipes-quick-action', 'Quick edit' ).click();
+			cy.get( '.tasty-recipes-ai-assist' ).should( 'not.exist' );
+			cy.contains( '.tasty-recipes-quick-action', 'Quick edit' ).click();
+
+			cy.get( '.tasty-recipes-ai-assist__input' ).type( 'Make it vegan' );
+			cy.contains( '.tasty-recipes-ai-assist button', 'Update Recipe' ).click();
+
+			cy.wait( '@assist' )
+				.its( 'request.body.recipe.title' )
+				.should( 'equal', 'Quick Edit Chili' );
+			cy.get( 'input#title' ).should( 'have.value', 'Quick Edit Vegan Chili' );
+			cy.get( '.tasty-recipes-paste-notice' ).should( 'contain', 'Updated 1 field.' );
+
+			closeModal();
+		} );
+
+		it( 'should ignore fields the form doesn’t offer', () => {
+			cy.intercept( 'POST', aiRoute( 'recipe-assist' ), {
+				statusCode: 200,
+				body: { fields: { calories: '200', not_a_field: 'x' } },
+			} ).as( 'assist' );
+
+			openCreateModal();
+			openQuickCreateInModal();
+			cy.contains( '.tasty-recipes-quick-create__action', 'Describe a recipe' ).click();
+			cy.get( '.tasty-recipes-ai-assist__input' ).type( 'Add nutrition' );
+			cy.contains( '.tasty-recipes-ai-assist button', 'Generate' ).click();
+			cy.wait( '@assist' );
+
+			cy.get( '.tasty-recipes-paste-notice' ).should( 'contain', 'Updated 0 fields.' );
+			cy.get( '.tasty-recipes-paste-notice__undo' ).should( 'not.exist' );
+			cy.get( '@track' ).should( 'have.been.calledWithMatch', 'recipe_ai_assist_used', {
+				success: true,
+				fields_changed: 0,
+			} );
+
+			closeModal();
+		} );
+
+		it( 'should submit on Enter and close on Cancel or Escape without closing the modal', () => {
+			cy.intercept( 'POST', aiRoute( 'recipe-assist' ), {
+				statusCode: 200,
+				body: { fields: { title: 'Spicy Chili' } },
+			} ).as( 'assist' );
+
+			openCreateModal();
+			openQuickCreateInModal();
+			cy.contains( '.tasty-recipes-quick-create__action', 'Describe a recipe' ).click();
+			cy.contains( '.tasty-recipes-ai-assist button', 'Cancel' ).click();
+			cy.get( '.tasty-recipes-ai-assist' ).should( 'not.exist' );
+
+			openQuickCreateInModal();
+			cy.contains( '.tasty-recipes-quick-create__action', 'Describe a recipe' ).click();
+			cy.get( '.tasty-recipes-ai-assist__input' ).trigger( 'keydown', { key: 'Escape' } );
+			cy.get( '.tasty-recipes-ai-assist' ).should( 'not.exist' );
+			cy.get( '.tasty-recipes-modal' ).should( 'be.visible' );
+
+			openQuickCreateInModal();
+			cy.contains( '.tasty-recipes-quick-create__action', 'Describe a recipe' ).click();
+			cy.get( '.tasty-recipes-ai-assist__input' ).type( 'Make it spicy{enter}' );
+			cy.wait( '@assist' );
+			cy.get( 'input#title' ).should( 'have.value', 'Spicy Chili' );
+
+			closeModal();
+		} );
+
+		it( 'should move through the Quick create menu with the keyboard', () => {
+			openCreateModal();
+			openQuickCreateInModal();
+
+			cy.get( '.tasty-recipes-quick-action__menu' ).should( 'have.focus' );
+			cy.get( '.tasty-recipes-quick-action__menu' ).trigger( 'keydown', { key: 'ArrowDown' } );
+			cy.focused().should( 'contain', 'Paste a recipe' );
+			cy.get( '.tasty-recipes-quick-action__menu' ).trigger( 'keydown', { key: 'ArrowUp' } );
+			cy.focused().should( 'contain', 'Describe a recipe' );
+			cy.get( '.tasty-recipes-quick-action__menu' ).trigger( 'keydown', { key: 'ArrowDown' } );
+			cy.focused().should( 'contain', 'Paste a recipe' );
+
+			cy.get( '.tasty-recipes-quick-action__menu' ).trigger( 'keydown', { key: 'Escape' } );
+			cy.get( '.tasty-recipes-quick-action__menu' ).should( 'not.exist' );
+			cy.get( '.tasty-recipes-modal' ).should( 'be.visible' );
+
+			closeModal();
 		} );
 	} );
 
