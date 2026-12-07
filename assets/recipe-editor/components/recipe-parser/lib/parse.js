@@ -42,6 +42,12 @@ const matchOption = ( options, value ) => {
 	);
 };
 
+// Inside Notes, "Make ahead: …" is a labelled tip like "Freezing: …", not a
+// second Notes heading. Only generic labels ("Tips:") are dropped there.
+const keepsInlineLabel = ( sections, sectionName, label ) =>
+	'rich' === sections.find( item => item.name === sectionName )?.format &&
+	! GENERIC_RICH_HEADING_PATTERN.test( label );
+
 const looksLikeTitle = line =>
 	line.text.length <= 100 &&
 	! SENTENCE_END_PATTERN.test( line.text ) &&
@@ -187,6 +193,9 @@ export const parseRecipe = ( input, { sections, detailFields } ) => {
 			inNutrition = false;
 			if ( current?.kind !== inlineSection ) {
 				openChunk( inlineSection, inline[ 1 ] );
+			} else if ( keepsInlineLabel( sections, inlineSection, inline[ 1 ] ) ) {
+				current.lines.push( line );
+				return;
 			}
 			current.lines.push( { ...line, text: inline[ 2 ], isHeading: false } );
 			return;
