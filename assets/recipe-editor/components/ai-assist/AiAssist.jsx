@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Icon } from '@wordpress/icons';
 import apiFetch from '@wordpress/api-fetch';
 import classNames from 'classnames';
-import { MagicIcon } from '../icons';
 
 const API = '/tasty-recipes/v1/ai';
 
@@ -35,26 +33,13 @@ export const updateRecipe = ( request, recipe, fields, type ) =>
 		},
 	} ).then( response => response.fields );
 
-export const AiAssistButton = ( { label, isOpen, className, onToggle } ) => (
-	<button
-		type="button"
-		className={ classNames( 'tasty-recipes-ai-assist-toggle', className, {
-			'is-active': isOpen,
-		} ) }
-		aria-label={ label }
-		aria-expanded={ isOpen }
-		onClick={ onToggle }
-	>
-		<Icon icon={ MagicIcon } width={ 16 } height={ 16 } />
-	</button>
-);
-
 // `onGenerate` sends the request and applies the reply. On an error the panel
 // shows it and stays open so the author can try again.
 export const AiAssistPanel = ( {
 	label,
 	placeholder = '',
 	maxLength = 500,
+	submitLabel = '',
 	className,
 	onGenerate,
 	onClose,
@@ -157,7 +142,7 @@ export const AiAssistPanel = ( {
 				>
 					{ isWriting
 						? __( 'Generating…', 'tasty-recipes-lite' )
-						: __( 'Generate', 'tasty-recipes-lite' ) }
+						: submitLabel || __( 'Generate', 'tasty-recipes-lite' ) }
 				</button>
 			</div>
 		</div>

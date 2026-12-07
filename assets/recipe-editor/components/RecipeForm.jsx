@@ -8,6 +8,7 @@ import {
 } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { applyFilters } from '@wordpress/hooks';
+import classNames from 'classnames';
 import { FieldGroup } from './FieldGroup';
 import { DescriptionFormatTip } from './DescriptionFormatTip';
 import {
@@ -16,16 +17,17 @@ import {
 	InstructionsList,
 } from './recipe-row-list';
 import { RichTextarea } from './RichTextarea';
-import {
-	AiAssistButton,
-	AiAssistPanel,
-	updateRecipe,
-} from './ai-assist/AiAssist';
+import { AiAssistPanel, updateRecipe } from './ai-assist/AiAssist';
+import { ModalQuickAction } from './quick-create/ModalQuickAction';
+import { scrollToTop, useQuickCreate } from './quick-create/useQuickCreate';
 import { ImageField } from './ImageField';
 import {
 	getDefaultSections,
+	getPasteLabels,
+	parseRecipeFields,
 	PasteFilledNotice,
 	PasteRecipePanel,
+	PhotoReadingNotice,
 } from './recipe-parser';
 import {
 	getNutrifoxConfig,
@@ -67,6 +69,7 @@ export const RecipeForm = ( {
 	initialRecipe,
 	config,
 	initialView = 'form',
+	initialPhoto = null,
 	entryPoint = 'unknown',
 } ) => {
 	const defaultRecipeType = config.defaultRecipeType || 'recipe';
@@ -91,7 +94,7 @@ export const RecipeForm = ( {
 	// so filling them from a paste remounts them with the new values.
 	const [ formRevision, setFormRevision ] = useState( 0 );
 	const [ pasteResult, setPasteResult ] = useState( null );
-	const [ isRecipeAiOpen, setIsRecipeAiOpen ] = useState( false );
+	const isEditing = Boolean( initialRecipe?.id );
 
 	const shouldUseClassicEditor = ( field ) => {
 		const decisions = classicEditorFieldsRef.current;
@@ -333,13 +336,48 @@ export const RecipeForm = ( {
 
 		trackUsage( 'recipe_paste_parsed', {
 			...stats,
-			entry_point: entryPoint,
+			entry_point: quickCreate.pasteEntryPoint,
 			recipe_type: recipeType,
 			fields_filled: Object.keys( values ).length,
 		} );
 
 		fillRecipe( values );
 	};
+
+	const pasteLabels = getPasteLabels( typeSettings.pasteLabels );
+
+	const aiModelName = editorConfig.ai?.model || editorConfig.ai?.provider;
+	const photoReadingMessage = aiModelName
+		? sprintf( pasteLabels.readingWith, aiModelName )
+		: pasteLabels.reading;
+
+	const fillFromPhoto = ( text ) => {
+		const { values, stats } = parseRecipeFields(
+			{ html: '', text },
+			'photo',
+			{ sections: pasteSections, detailFields: pasteDetailFields }
+		);
+
+		if ( ! Object.keys( values ).length ) {
+			handlePasteEmpty( { source: 'photo' } );
+			return false;
+		}
+
+		handlePasteFill( values, { stats } );
+		return true;
+	};
+
+	const quickCreate = useQuickCreate( {
+		ai: editorConfig.ai,
+		recipeType,
+		initialView,
+		initialPhoto,
+		entryPoint,
+		setView,
+		fillFromPhoto,
+	} );
+	const { aiMode, photoReading, photoPicker } = quickCreate;
+	const isDescribing = 'describe' === aiMode;
 
 	// Only fields this form shows can be changed. Nutrition is left out, so the
 	// AI never makes up nutrition facts.
@@ -348,17 +386,35 @@ export const RecipeForm = ( {
 		...Object.keys( pasteDetailFields ),
 	].filter( ( name ) => ! ( name in nutritionAttributes ) );
 	const canUseAi = Boolean( editorConfig.ai?.ready );
+	const updateLabels = {
+		label: __(
+			'What should the AI change in this recipe?',
+			'tasty-recipes-lite'
+		),
+		placeholder: __(
+			'e.g. Make it gluten-free and double the servings',
+			'tasty-recipes-lite'
+		),
+	};
+	const describeLabels = {
+		label: __( 'Describe the recipe to write', 'tasty-recipes-lite' ),
+		placeholder: __(
+			'e.g. A one-pan lemon chicken with potatoes for four, ready in under an hour',
+			'tasty-recipes-lite'
+		),
+		...( typeSettings.describeLabels || {} ),
+	};
 
 	const handlePasteEmpty = ( { source } ) =>
 		trackUsage( 'recipe_paste_empty', {
 			source,
-			entry_point: entryPoint,
+			entry_point: quickCreate.pasteEntryPoint,
 			recipe_type: recipeType,
 		} );
 
 	const handlePasteCancel = () => {
 		trackUsage( 'recipe_paste_cancelled', {
-			entry_point: entryPoint,
+			entry_point: quickCreate.pasteEntryPoint,
 			recipe_type: recipeType,
 		} );
 		setView( 'form' );
@@ -395,7 +451,7 @@ export const RecipeForm = ( {
 			recipe_type: recipeType,
 		} );
 
-		setIsRecipeAiOpen( false );
+		quickCreate.closeAi();
 		fillRecipe( values, {
 			origin: 'ai_assist',
 			message: sprintf(
@@ -411,17 +467,11 @@ export const RecipeForm = ( {
 		} );
 	};
 
-	const toggleRecipeAi = () => {
-		setIsRecipeAiOpen( ! isRecipeAiOpen );
-		document
-			.querySelector( '.tasty-recipes-modal-container .tasty-recipes-frame-content' )
-			?.scrollTo( 0, 0 );
-	};
-
-	// The magic icon sits in the modal header, next to the close button.
 	const modalHeader = document.querySelector(
 		'.tasty-recipes-modal-container .tasty-recipes-frame-title'
 	);
+	const showQuickAction =
+		'form' === view && modalHeader && ( canUseAi || ! isEditing );
 
 	const handlePasteUndo = () => {
 		if ( ! pasteResult?.previous ) {
@@ -453,9 +503,7 @@ export const RecipeForm = ( {
 		container?.classList.toggle( 'tasty-recipes-is-pasting', 'paste' === view );
 
 		// Switching views changes the content height; start each at the top.
-		container
-			?.querySelector( '.tasty-recipes-frame-content' )
-			?.scrollTo( 0, 0 );
+		scrollToTop();
 
 		return () => {
 			container?.classList.remove( 'tasty-recipes-is-pasting' );
@@ -482,9 +530,10 @@ export const RecipeForm = ( {
 
 	return (
 		<form
-			className={ `tasty-framework${
-				'paste' === view ? ' is-pasting-recipe' : ''
-			}` }
+			className={ classNames( 'tasty-framework', {
+				'is-pasting-recipe': 'paste' === view,
+				'is-reading-photo': quickCreate.isReadingPhoto,
+			} ) }
 		>
 			<input type="hidden" name="id" value={ recipe.id } />
 			<input type="hidden" name="recipe_type" value={ recipeType } />
@@ -492,40 +541,46 @@ export const RecipeForm = ( {
 				<PasteRecipePanel
 					sections={ pasteSections }
 					detailFields={ pasteDetailFields }
-					ai={ editorConfig.ai }
-					recipeType={ recipeType }
 					labels={ typeSettings.pasteLabels }
+					initialText={ quickCreate.pastePrefill.text }
+					initialSource={ quickCreate.pastePrefill.source }
 					onCancel={ handlePasteCancel }
 					onFill={ handlePasteFill }
 					onEmpty={ handlePasteEmpty }
 				/>
 			) }
-			{ canUseAi &&
-				'form' === view &&
-				modalHeader &&
+			{ showQuickAction &&
 				createPortal(
-					<AiAssistButton
-						className="tasty-recipes-ai-recipe-toggle"
-						label={ __( 'Update recipe with AI', 'tasty-recipes-lite' ) }
-						isOpen={ isRecipeAiOpen }
-						onToggle={ toggleRecipeAi }
+					<ModalQuickAction
+						ai={ editorConfig.ai }
+						isEditing={ isEditing }
+						isDisabled={ quickCreate.isReadingPhoto }
+						isEditOpen={ Boolean( aiMode ) }
+						labels={ typeSettings.quickCreateLabels }
+						onSelect={ quickCreate.selectQuickCreate }
+						onToggleEdit={ quickCreate.toggleQuickEdit }
 					/>,
 					modalHeader
 				) }
-			{ 'form' === view && isRecipeAiOpen && (
+			{ photoPicker.input }
+			{ 'form' === view && photoReading.reading && (
+				<PhotoReadingNotice
+					preview={ photoReading.reading.preview }
+					message={ photoReadingMessage }
+					error={ photoReading.reading.error }
+					onCancel={ photoReading.cancel }
+					onRetry={ photoPicker.open }
+				/>
+			) }
+			{ canUseAi && 'form' === view && aiMode && (
 				<AiAssistPanel
+					key={ aiMode }
 					className="tasty-recipes-ai-assist--recipe"
-					label={ __(
-						'What should the AI change in this recipe?',
-						'tasty-recipes-lite'
-					) }
-					placeholder={ __(
-						'e.g. Make it gluten-free and double the servings',
-						'tasty-recipes-lite'
-					) }
+					{ ...( isDescribing ? describeLabels : updateLabels ) }
+					submitLabel={ isDescribing ? '' : buttonLabels.edit }
 					maxLength={ 1000 }
 					onGenerate={ handleRecipeAiUpdate }
-					onClose={ () => setIsRecipeAiOpen( false ) }
+					onClose={ quickCreate.closeAi }
 				/>
 			) }
 			{ 'form' === view && pasteResult && (
