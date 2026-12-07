@@ -53,6 +53,55 @@ const isBoldElement = el => {
 const collapseWhitespace = value =>
 	String( value || '' ).replaceAll( /\s+/g, ' ' ).trim();
 
+const BLOCK_SELECTOR = 'h1,h2,h3,h4,h5,h6,p,li,div,td,th';
+const HIDDEN_SELECTOR = 'script,style,noscript,template';
+
+const isElement = node => node.nodeType === window.Node.ELEMENT_NODE;
+
+const containsBlock = node =>
+	isElement( node ) &&
+	( node.matches( BLOCK_SELECTOR ) || !! node.querySelector( BLOCK_SELECTOR ) );
+
+// Leaf blocks read as a whole. A block holding other blocks ("Make the
+// sauce:<ul>…</ul>") keeps its own text as runs between the nested blocks.
+const collectTextRuns = ( parent, owner, runs ) => {
+	let nodes = [];
+
+	const flush = () => {
+		if ( owner && nodes.length ) {
+			const container = parent.ownerDocument.createElement( 'div' );
+			nodes.forEach( node => container.append( node.cloneNode( true ) ) );
+			runs.push( { el: owner, container } );
+		}
+		nodes = [];
+	};
+
+	Array.from( parent.childNodes ).forEach( node => {
+		if ( ! containsBlock( node ) ) {
+			nodes.push( node );
+			return;
+		}
+
+		flush();
+
+		if ( ! node.matches( BLOCK_SELECTOR ) ) {
+			collectTextRuns( node, owner, runs );
+			return;
+		}
+
+		if ( node.querySelector( BLOCK_SELECTOR ) ) {
+			collectTextRuns( node, node, runs );
+			return;
+		}
+
+		runs.push( { el: node, container: node } );
+	} );
+
+	flush();
+
+	return runs;
+};
+
 export const extractClipboardBlocks = ( html, { splitLineBreaks = false } = {} ) => {
 	if ( ! html ) {
 		return null;
@@ -60,38 +109,31 @@ export const extractClipboardBlocks = ( html, { splitLineBreaks = false } = {} )
 
 	try {
 		const doc = new window.DOMParser().parseFromString( html, 'text/html' );
-		const selector = 'h1,h2,h3,h4,h5,h6,p,li,div,td,th';
 
-		let elements = Array.from( doc.body.querySelectorAll( selector ) );
+		doc.querySelectorAll( HIDDEN_SELECTOR ).forEach( el => el.remove() );
 
-		// Keep leaf-most blocks so a wrapper div does not duplicate nested <p>s.
-		elements = elements.filter(
-			el =>
-				! elements.some(
-					other => other !== el && el.contains( other )
-				)
-		);
+		const runs = collectTextRuns( doc.body, null, [] );
 
-		if ( ! elements.length ) {
+		if ( ! runs.length ) {
 			return null;
 		}
 
 		const blocks = [];
 
-		elements.forEach( el => {
+		runs.forEach( ( { el, container } ) => {
 			const headingLevel = /^H[1-6]$/.test( el.tagName )
 				? Number( el.tagName.slice( 1 ) )
 				: 0;
 			const boldTexts = Array.from(
-				el.querySelectorAll( 'b,strong,[style*="font-weight"]' )
+				container.querySelectorAll( 'b,strong,[style*="font-weight"]' )
 			)
 				.filter( isBoldElement )
 				.map( bold => collapseWhitespace( bold.textContent ) );
 			const list = el.closest( 'ul,ol' );
-			let parts = [ el.textContent ];
+			let parts = [ container.textContent ];
 
-			if ( splitLineBreaks && el.querySelector( 'br' ) ) {
-				const copy = el.cloneNode( true );
+			if ( splitLineBreaks && container.querySelector( 'br' ) ) {
+				const copy = container.cloneNode( true );
 				copy.querySelectorAll( 'br' ).forEach( br =>
 					br.replaceWith( '\n' )
 				);
