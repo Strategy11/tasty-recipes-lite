@@ -606,8 +606,8 @@ class Assets {
 			true
 		);
 		$editor_data['modifyNonce']                   = wp_create_nonce( 'tasty_recipes_modify_recipe' );
-		// Whether recipe photos can be read; never the key.
-		$editor_data['ai'] = AI\Recipe_Image::get_editor_status();
+		// Whether AI features are ready in the editor; never the key.
+		$editor_data['ai'] = AI\Connection::get_editor_status();
 
 		/**
 		 * Filters the recipe editor data sent to the client.

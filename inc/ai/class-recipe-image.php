@@ -7,7 +7,6 @@
 
 namespace Tasty_Recipes\AI;
 
-use Tasty_Recipes\Admin;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -156,29 +155,6 @@ PROMPT;
 	}
 
 	/**
-	 * What the recipe editor needs to know to offer photo reading.
-	 *
-	 * @since x.x
-	 *
-	 * @return array{ready: bool, provider: string, model: string, settingsUrl: string, maxUploadSize: int, maxUploadLabel: string}
-	 */
-	public static function get_editor_status() {
-		$status   = Connection::get_public_status();
-		$provider = Connection::get_connected_provider();
-
-		return array(
-			'ready'          => $status['connected'] && '' !== $status['model'],
-			'provider'       => $provider ? $provider->get_label() : '',
-			'model'          => $status['modelLabel'],
-			'settingsUrl'    => current_user_can( Admin::CAPABILITY )
-				? add_query_arg( 'tab', 'settings', admin_url( 'admin.php?page=tasty-recipes' ) )
-				: '',
-			'maxUploadSize'  => wp_max_upload_size(),
-			'maxUploadLabel' => (string) size_format( wp_max_upload_size() ),
-		);
-	}
-
-	/**
 	 * POST /ai/recipe-from-image — returns the photo's recipe as text.
 	 *
 	 * @since x.x
@@ -188,7 +164,7 @@ PROMPT;
 	 * @return WP_Error|WP_REST_Response
 	 */
 	public static function read_photo( WP_REST_Request $request ) {
-		if ( ! self::get_editor_status()['ready'] ) {
+		if ( ! Connection::get_editor_status()['ready'] ) {
 			return new WP_Error(
 				'tasty_recipes_ai_not_connected',
 				__( 'Connect an AI provider in Tasty Recipes settings to read recipe photos.', 'tasty-recipes-lite' ),

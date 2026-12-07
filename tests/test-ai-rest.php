@@ -6,7 +6,6 @@
  */
 
 use Tasty_Recipes\AI\Connection;
-use Tasty_Recipes\AI\Recipe_Image;
 use Tasty_Recipes\AI\Rest;
 use Tasty_Recipes\Options;
 
@@ -113,7 +112,7 @@ class Test_AI_Rest extends Tasty_Recipes_AI_Testcase {
 			$this->assertStringNotContainsString( $stored['key'], $json );
 		}
 
-		foreach ( array( Connection::get_public_status(), Recipe_Image::get_editor_status() ) as $printed ) {
+		foreach ( array( Connection::get_public_status(), Connection::get_editor_status() ) as $printed ) {
 			$json = wp_json_encode( $printed );
 			$this->assertStringNotContainsString( self::FAKE_KEY, $json );
 			$this->assertStringNotContainsString( $stored['key'], $json );

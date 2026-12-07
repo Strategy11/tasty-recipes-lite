@@ -6,6 +6,7 @@
  */
 
 use Tasty_Recipes\AI\Client;
+use Tasty_Recipes\AI\Connection;
 use Tasty_Recipes\AI\Recipe_Assist;
 use Tasty_Recipes\AI\Recipe_Image;
 use Tasty_Recipes\AI\Subject;
@@ -371,20 +372,20 @@ class Test_AI_Features extends Tasty_Recipes_AI_Testcase {
 	}
 
 	/**
-	 * The editor only offers photo reading once a model is chosen.
+	 * The editor only offers AI features once a model is chosen.
 	 *
 	 * @return void
 	 */
 	public function test_editor_status() {
 		$this->log_in_as( 'editor' );
-		$status = Recipe_Image::get_editor_status();
+		$status = Connection::get_editor_status();
 
 		$this->assertFalse( $status['ready'] );
 		$this->assertSame( '', $status['settingsUrl'] );
 
 		$this->connect_fake_provider();
 		$this->log_in_as( 'administrator' );
-		$status = Recipe_Image::get_editor_status();
+		$status = Connection::get_editor_status();
 
 		$this->assertTrue( $status['ready'] );
 		$this->assertSame( 'Fake AI', $status['provider'] );

@@ -12,6 +12,7 @@ use Tasty_Recipes\AI\Providers\Gemini;
 use Tasty_Recipes\AI\Providers\Open_AI;
 use Tasty_Recipes\AI\Providers\Open_Router;
 use Tasty_Recipes\AI\Providers\Provider;
+use Tasty_Recipes\Admin;
 use Tasty_Recipes\Options;
 use WP_Error;
 
@@ -509,6 +510,29 @@ final class Connection {
 			'keyHint'        => self::SOURCE_DATABASE === $source ? $stored['key_hint'] : '',
 			'canEncrypt'     => Vault::is_available(),
 			'providers'      => $providers,
+		);
+	}
+
+	/**
+	 * Whether the recipe editor can offer AI features, and where to connect a provider.
+	 *
+	 * @since x.x
+	 *
+	 * @return array{ready: bool, provider: string, model: string, settingsUrl: string, maxUploadSize: int, maxUploadLabel: string}
+	 */
+	public static function get_editor_status() {
+		$status   = self::get_public_status();
+		$provider = self::get_connected_provider();
+
+		return array(
+			'ready'          => $status['connected'] && '' !== $status['model'],
+			'provider'       => $provider ? $provider->get_label() : '',
+			'model'          => $status['modelLabel'],
+			'settingsUrl'    => current_user_can( Admin::CAPABILITY )
+				? add_query_arg( 'tab', 'settings', admin_url( 'admin.php?page=tasty-recipes' ) )
+				: '',
+			'maxUploadSize'  => wp_max_upload_size(),
+			'maxUploadLabel' => (string) size_format( wp_max_upload_size() ),
 		);
 	}
 
