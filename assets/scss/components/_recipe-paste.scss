@@ -129,78 +129,76 @@
 		}
 	}
 
-	.tasty-recipes-paste-photo {
+	.tasty-recipes-photo-notice {
 		display: flex;
-		flex-direction: column;
-		gap: 8px;
-
-		.tasty-recipes-editor-image-placeholder {
-			min-height: 120px;
-
-			&.is-disabled {
-				border-color: #E1E4EA;
-				background: #F2F5F8;
-				cursor: not-allowed;
-
-				svg,
-				.tasty-recipes-editor-image-placeholder-title {
-					color: #99A0AE;
-				}
-
-				.tasty-secondary-button {
-					border-color: #E1E4EA;
-					background-color: #F2F5F8;
-					color: #99A0AE;
-					cursor: not-allowed;
-				}
-
-				a {
-					color: #ED4996;
-					text-decoration: underline;
-				}
-			}
-
-			&.is-reading {
-				border-color: #ED4996;
-				background: #FFEDF5;
-				cursor: progress;
-			}
-		}
+		align-items: center;
+		gap: 12px;
+		margin-bottom: 16px;
+		padding: 8px 8px 8px 12px;
+		border: 1px solid #E1E4EA;
+		border-radius: 8px;
+		background: #F7F8FA;
+		color: #181B25;
+		font-family: 'Inter', sans-serif;
+		font-size: 14px;
+		line-height: 22px;
 
 		&__preview {
-			width: 48px;
-			height: 48px;
-			border-radius: 8px;
+			flex: 0 0 auto;
+			width: 36px;
+			height: 36px;
+			border-radius: 6px;
 			object-fit: cover;
 		}
 
+		&__message {
+			flex: 1 1 auto;
+			min-width: 0;
+		}
+
 		&__spinner {
-			width: 20px;
-			height: 20px;
+			flex: 0 0 auto;
+			width: 16px;
+			height: 16px;
 			border: 2px solid #F9B4D0;
 			border-top-color: #ED4996;
 			border-radius: 50%;
 			animation: tasty-recipes-paste-spin 0.8s linear infinite;
 		}
+
+		.tasty-secondary-button {
+			flex: 0 0 auto;
+			padding: 6px 12px;
+		}
+
+		&__close {
+			display: flex;
+			flex: 0 0 auto;
+			padding: 4px;
+			border: 0;
+			background: none;
+			color: #717784;
+			cursor: pointer;
+
+			&:hover,
+			&:focus {
+				color: #181B25;
+			}
+		}
+
+		&.is-error {
+			border-color: #FDA29B;
+			background: #FEF3F2;
+
+			.tasty-recipes-photo-notice__message {
+				color: #D92D20;
+			}
+		}
 	}
 
-	.tasty-recipes-paste-panel__divider {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		margin: 0;
-		color: #717784;
-		font-family: 'Inter', sans-serif;
-		font-size: 12px;
-		line-height: 18px;
-
-		&::before,
-		&::after {
-			content: "";
-			flex: 1 1 auto;
-			height: 1px;
-			background: #E1E4EA;
-		}
+	.is-reading-photo > :not(.tasty-recipes-photo-notice) {
+		opacity: 0.5;
+		pointer-events: none;
 	}
 }
 

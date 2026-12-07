@@ -281,3 +281,19 @@ export const getChunkLines = ( chunk, section ) => {
 
 	return [ { text: chunk.heading, isHeading: true }, ...chunk.lines ];
 };
+
+export const parseRecipeFields = ( input, source, { sections, detailFields } ) => {
+	const parsed = parseRecipe( input, { sections, detailFields } );
+	const values = buildParsedRecipe( parsed, { sections } );
+
+	return {
+		values,
+		stats: {
+			source,
+			fields_found: Object.keys( values ).length,
+			unsorted_count: parsed.chunks.filter(
+				chunk => UNSORTED === chunk.kind
+			).length,
+		},
+	};
+};
