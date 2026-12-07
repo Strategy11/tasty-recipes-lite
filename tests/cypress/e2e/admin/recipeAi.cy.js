@@ -88,8 +88,12 @@ describe( 'Recipe AI', () => {
 			.find( '.tasty-recipes-block-placeholder-buttons', {
 				timeout: 10_000,
 			} )
-			.contains( 'button', 'Paste a recipe' )
+			.contains( 'button', 'Quick create' )
 			.click();
+		cy.contains(
+			'.tasty-recipes-quick-create__menu button',
+			'Paste a recipe'
+		).click();
 
 		cy.get( '.tasty-recipes-paste-panel', { timeout: 10_000 } ).should(
 			'be.visible'
@@ -110,10 +114,21 @@ describe( 'Recipe AI', () => {
 		);
 	};
 
-	const choosePhoto = () =>
-		cy
-			.get( '.tasty-recipes-paste-photo input[type="file"]' )
+	const openBlockPlaceholder = () => {
+		cy.visit( '/wp-admin/post-new.php' );
+		cy.closeWelcomeGuide();
+		cy.insertBlock( 'wp-tasty/tasty-recipe', 'Tasty Recipe' );
+		stubTracking();
+	};
+
+	const uploadPhotoFromBlock = () => {
+		openBlockPlaceholder();
+		cy.getBlockEditor()
+			.find( '.tasty-recipes-block-placeholder-buttons input[type="file"]', {
+				timeout: 10_000,
+			} )
 			.selectFile( 'tests/data/canola.jpg', { force: true } );
+	};
 
 	before( () => {
 		cy.loginCached();
@@ -136,18 +151,32 @@ describe( 'Recipe AI', () => {
 		} );
 
 		it( 'should point to settings instead of reading photos', () => {
-			openPasteFromBlock();
+			openBlockPlaceholder();
+			cy.getBlockEditor()
+				.contains( '.tasty-recipes-block-placeholder-buttons button', 'Quick create', {
+					timeout: 10_000,
+				} )
+				.click();
 
-			cy.get( '.tasty-recipes-paste-photo .tasty-recipes-editor-image-placeholder' )
-				.should( 'have.class', 'is-disabled' )
-				.and( 'contain', 'Connect an AI provider' );
-			cy.get( '.tasty-recipes-paste-photo button' ).should( 'be.disabled' );
+			cy.contains( '.tasty-recipes-quick-create__action', 'Upload a written recipe' ).should( 'be.disabled' );
+			cy.contains( '.tasty-recipes-quick-create__action', 'Describe a recipe' ).should( 'be.disabled' );
+			cy.get( '.tasty-recipes-quick-create__setup' )
+				.should( 'have.length', 2 )
+				.first()
+				.should( 'have.attr', 'href' )
+				.and( 'contain', 'tab=settings' );
 		} );
 
-		it( 'should not show the AI assistant in the editor', () => {
+		it( 'should only offer pasting from Quick create', () => {
 			openCreateModal();
 
-			cy.get( '.tasty-recipes-ai-recipe-toggle' ).should( 'not.exist' );
+			cy.contains( '.tasty-recipes-quick-action', 'Quick create' ).click();
+			cy.contains( '.tasty-recipes-quick-create__action', 'Paste a recipe' ).should( 'be.enabled' );
+			cy.contains( '.tasty-recipes-quick-create__action', 'Upload a written recipe' ).should( 'be.disabled' );
+			cy.contains( '.tasty-recipes-quick-create__action', 'Describe a recipe' ).should( 'be.disabled' );
+			cy.get( '.tasty-recipes-quick-create__setup' ).should( 'have.length', 2 );
+
+			cy.get( '.tasty-recipes-modal-close' ).click( { force: true } );
 		} );
 
 		it( 'should connect, test and disconnect a provider in settings', () => {
@@ -262,12 +291,7 @@ describe( 'Recipe AI', () => {
 				},
 			} ).as( 'photo' );
 
-			openPasteFromBlock();
-			cy.get( '.tasty-recipes-paste-photo .tasty-recipes-editor-image-placeholder' )
-				.should( 'not.have.class', 'is-disabled' )
-				.and( 'contain', 'Handwritten or printed' );
-
-			choosePhoto();
+			uploadPhotoFromBlock();
 			cy.wait( '@photo' ).then( ( { request } ) => {
 				expect( request.headers[ 'content-type' ] ).to.contain(
 					'multipart/form-data'
@@ -292,7 +316,7 @@ describe( 'Recipe AI', () => {
 			} );
 		} );
 
-		it( 'should keep the panel open and show the error when a photo can’t be read', () => {
+		it( 'should show the error above the form when a photo can’t be read', () => {
 			cy.intercept( 'POST', aiRoute( 'recipe-from-image' ), {
 				statusCode: 422,
 				body: {
@@ -302,16 +326,16 @@ describe( 'Recipe AI', () => {
 				},
 			} ).as( 'photo' );
 
-			openPasteFromBlock();
-			choosePhoto();
+			uploadPhotoFromBlock();
+			cy.get( '.tasty-recipes-photo-notice' ).should( 'contain', 'Reading your recipe' );
 			cy.wait( '@photo' );
 
-			cy.get( '.tasty-recipes-paste-panel' ).should( 'be.visible' );
-			cy.get( '.tasty-recipes-paste-panel__error' ).should(
+			cy.get( '.tasty-recipes-photo-notice.is-error' ).should(
 				'contain',
 				'couldn’t find a recipe in that photo'
 			);
-			cy.get( '.tasty-recipes-paste-panel__input' ).should( 'be.visible' );
+			cy.contains( '.tasty-recipes-photo-notice button', 'Try another photo' ).should( 'be.visible' );
+			cy.get( 'input#title' ).should( 'be.visible' );
 			cy.get( '@track' ).should( 'have.been.calledWithMatch', 'recipe_photo_read', {
 				success: false,
 				error_code: 'tasty_recipes_ai_no_recipe',
@@ -327,7 +351,8 @@ describe( 'Recipe AI', () => {
 			openCreateModal();
 			cy.get( 'input#title' ).type( 'Chili' );
 
-			cy.get( '.tasty-recipes-ai-recipe-toggle' ).click();
+			cy.contains( '.tasty-recipes-quick-action', 'Quick create' ).click();
+			cy.contains( '.tasty-recipes-quick-create__action', 'Describe a recipe' ).click();
 			cy.get( '.tasty-recipes-ai-assist__input' ).type( 'Make it vegan' );
 			cy.contains( '.tasty-recipes-ai-assist button', 'Generate' ).click();
 
@@ -371,7 +396,8 @@ describe( 'Recipe AI', () => {
 			} ).as( 'assist' );
 
 			openCreateModal();
-			cy.get( '.tasty-recipes-ai-recipe-toggle' ).click();
+			cy.contains( '.tasty-recipes-quick-action', 'Quick create' ).click();
+			cy.contains( '.tasty-recipes-quick-create__action', 'Describe a recipe' ).click();
 			cy.get( '.tasty-recipes-ai-assist__input' ).type( 'Write me a poem' );
 			cy.contains( '.tasty-recipes-ai-assist button', 'Generate' ).click();
 			cy.wait( '@assist' );

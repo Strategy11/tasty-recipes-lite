@@ -13,8 +13,12 @@ describe( 'Recipe Paste', () => {
 			.find( '.tasty-recipes-block-placeholder-buttons', {
 				timeout: 10_000,
 			} )
-			.contains( 'button', 'Paste a recipe' )
+			.contains( 'button', 'Quick create' )
 			.click();
+		cy.contains(
+			'.tasty-recipes-quick-create__menu button',
+			'Paste a recipe'
+		).click();
 
 		cy.get( '.tasty-recipes-modal', { timeout: 10_000 } ).should(
 			'be.visible'
