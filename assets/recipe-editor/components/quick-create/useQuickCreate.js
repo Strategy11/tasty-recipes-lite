@@ -1,4 +1,4 @@
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { usePhotoPicker } from './QuickCreateItems';
 import { usePhotoReading } from '../recipe-parser';
@@ -23,7 +23,8 @@ export const useQuickCreate = ( {
 		'describe' === initialView ? 'describe' : null
 	);
 	const [ pastePrefill, setPastePrefill ] = useState( EMPTY_PREFILL );
-	const [ pasteEntryPoint, setPasteEntryPoint ] = useState( entryPoint );
+	// A ref, so a photo read that ends after a re-render reports where it began.
+	const pasteEntryPointRef = useRef( entryPoint );
 
 	const showPastePanel = prefill => {
 		setPastePrefill( prefill );
@@ -43,7 +44,7 @@ export const useQuickCreate = ( {
 	} );
 
 	const photoPicker = usePhotoPicker( photo => {
-		setPasteEntryPoint( 'modal_header' );
+		pasteEntryPointRef.current = 'modal_header';
 		setAiMode( null );
 		scrollToTop();
 		photoReading.start( photo );
@@ -63,7 +64,7 @@ export const useQuickCreate = ( {
 
 	const actions = {
 		paste: () => {
-			setPasteEntryPoint( 'modal_header' );
+			pasteEntryPointRef.current = 'modal_header';
 			setAiMode( null );
 			showPastePanel( EMPTY_PREFILL );
 		},
@@ -74,7 +75,7 @@ export const useQuickCreate = ( {
 	return {
 		aiMode,
 		pastePrefill,
-		pasteEntryPoint,
+		getPasteEntryPoint: () => pasteEntryPointRef.current,
 		photoReading,
 		photoPicker,
 		isReadingPhoto: Boolean(

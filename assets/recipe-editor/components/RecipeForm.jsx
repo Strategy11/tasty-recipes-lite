@@ -336,7 +336,7 @@ export const RecipeForm = ( {
 
 		trackUsage( 'recipe_paste_parsed', {
 			...stats,
-			entry_point: quickCreate.pasteEntryPoint,
+			entry_point: quickCreate.getPasteEntryPoint(),
 			recipe_type: recipeType,
 			fields_filled: Object.keys( values ).length,
 		} );
@@ -408,13 +408,13 @@ export const RecipeForm = ( {
 	const handlePasteEmpty = ( { source } ) =>
 		trackUsage( 'recipe_paste_empty', {
 			source,
-			entry_point: quickCreate.pasteEntryPoint,
+			entry_point: quickCreate.getPasteEntryPoint(),
 			recipe_type: recipeType,
 		} );
 
 	const handlePasteCancel = () => {
 		trackUsage( 'recipe_paste_cancelled', {
-			entry_point: quickCreate.pasteEntryPoint,
+			entry_point: quickCreate.getPasteEntryPoint(),
 			recipe_type: recipeType,
 		} );
 		setView( 'form' );
