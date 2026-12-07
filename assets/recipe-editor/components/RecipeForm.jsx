@@ -770,7 +770,8 @@ export const RecipeForm = ( {
 				</section>
 				{ showNutritionGroup && (
 					<NutritionSource
-						initialRecipe={ initialRecipeState }
+						// Remounts after a paste or undo, so the source matches the filled values.
+						initialRecipe={ recipe }
 						fields={ nutritionAttributes }
 						isConnected={ nutrifox.isConnected }
 						renderNutrifoxPanel={ () => (
