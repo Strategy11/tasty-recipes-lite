@@ -370,6 +370,30 @@
 			color: #16643B;
 		}
 	}
+
+	.tasty-recipes-ai-warning {
+
+		&,
+		#wpcontent & {
+			display: flex;
+			gap: 6px;
+			align-items: center;
+			width: fit-content;
+			max-width: 100%;
+			margin: var(--gap-xs) 0 0;
+			padding: 8px 12px;
+			border-radius: var(--radius-md);
+			background-color: #FFF4E5;
+			color: #8A4B00;
+			font-size: 13px;
+			line-height: 1.4;
+		}
+
+		svg {
+			flex-shrink: 0;
+			fill: currentColor;
+		}
+	}
 }
 
 .tasty-settings-group-content {
