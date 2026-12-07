@@ -939,7 +939,7 @@ describe( 'Recipe AI', () => {
 			closeModal();
 		} );
 
-		it( 'should submit on Enter and close on Cancel or Escape without closing the modal', () => {
+		it( 'should submit on Enter and close on Close or Escape without closing the modal', () => {
 			cy.intercept( 'POST', aiRoute( 'recipe-assist' ), {
 				statusCode: 200,
 				body: { fields: { title: 'Spicy Chili' } },
@@ -948,7 +948,7 @@ describe( 'Recipe AI', () => {
 			openCreateModal();
 			openQuickCreateInModal();
 			cy.contains( '.tasty-recipes-quick-create__action', 'Describe a recipe' ).click();
-			cy.contains( '.tasty-recipes-ai-assist button', 'Cancel' ).click();
+			cy.contains( '.tasty-recipes-ai-assist button', 'Close' ).click();
 			cy.get( '.tasty-recipes-ai-assist' ).should( 'not.exist' );
 
 			openQuickCreateInModal();

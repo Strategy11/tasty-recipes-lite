@@ -130,7 +130,7 @@ export const AiAssistPanel = ( {
 					disabled={ isWriting }
 					onClick={ onClose }
 				>
-					{ __( 'Cancel', 'tasty-recipes-lite' ) }
+					{ __( 'Close', 'tasty-recipes-lite' ) }
 				</button>
 				<button
 					type="button"
