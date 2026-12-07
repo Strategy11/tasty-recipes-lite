@@ -130,6 +130,89 @@ describe( 'Recipe AI', () => {
 			.selectFile( 'tests/data/canola.jpg', { force: true } );
 	};
 
+	const settingsUrl = '/wp-admin/admin.php?page=tasty-recipes&tab=settings';
+
+	// Overrides the connection status the settings page boots with. The
+	// localized `var` assignment runs through this setter.
+	const visitSettings = ( statusOverrides = null ) =>
+		cy.visit( settingsUrl, {
+			onBeforeLoad( win ) {
+				if ( ! statusOverrides ) {
+					return;
+				}
+
+				let settings;
+				Object.defineProperty( win, 'tastyRecipesSettings', {
+					configurable: true,
+					get: () => settings,
+					set: ( value ) => {
+						settings = {
+							...value,
+							aiConnection: {
+								...value.aiConnection,
+								...statusOverrides,
+							},
+						};
+					},
+				} );
+			},
+		} );
+
+	// The connected view loads the model list on mount.
+	const stubModels = ( status = connectedStatus ) =>
+		cy
+			.intercept( 'GET', aiRoute( 'models' ), {
+				statusCode: 200,
+				body: { status, models },
+			} )
+			.as( 'models' );
+
+	// The editor reads this object when the modal or Quick create menu opens.
+	const setEditorAi = ( overrides ) =>
+		cy.window().then( ( win ) => {
+			Object.assign( win.tastyRecipesRecipeEditorData.ai, overrides );
+		} );
+
+	const openQuickCreateInBlock = () => {
+		cy.getBlockEditor()
+			.contains(
+				'.tasty-recipes-block-placeholder-buttons button',
+				'Quick create',
+				{ timeout: 10_000 }
+			)
+			.click();
+	};
+
+	const openQuickCreateInModal = () =>
+		cy.contains( '.tasty-recipes-quick-action', 'Quick create' ).click();
+
+	const modalPhotoInput = () =>
+		cy.get(
+			'.tasty-recipes-frame-content form input[type="file"][accept*="image/"]'
+		);
+
+	// Stops the hidden file input from opening the native file dialog.
+	const stubPhotoDialog = () =>
+		modalPhotoInput().then( ( $input ) => {
+			cy.stub( $input[ 0 ], 'click' ).as( 'pickPhoto' );
+		} );
+
+	const openEditModal = ( title ) => {
+		cy.visit( '/wp-admin/edit.php?post_type=tasty_recipe' );
+		stubTracking();
+		cy.contains( '.wp-list-table td', title, { timeout: 10_000 } )
+			.closest( 'tr' )
+			.find( '.row-actions .tasty-recipes-edit-recipe' )
+			.click( { force: true } );
+		cy.get( '.tasty-recipes-frame-content input#title' ).should(
+			'have.value',
+			title
+		);
+	};
+
+	const closeModal = () =>
+		cy.get( '.tasty-recipes-modal-close' ).click( { force: true } );
+
 	before( () => {
 		cy.loginCached();
 		cy.deleteAllTastyRecipes();
@@ -274,6 +357,189 @@ describe( 'Recipe AI', () => {
 					success: false,
 					error_code: 'tasty_recipes_ai_invalid_key',
 				}
+			);
+		} );
+	} );
+
+	describe( 'without a connection, extra states', () => {
+		before( () => {
+			clearConnection();
+		} );
+
+		it( 'should ask non-admins to have an admin connect a provider', () => {
+			openCreateModal();
+			setEditorAi( { settingsUrl: '' } );
+			openQuickCreateInModal();
+
+			cy.contains(
+				'.tasty-recipes-quick-create__item',
+				'Describe a recipe'
+			).should( 'contain', 'Ask an admin to connect an AI provider' );
+			cy.get( '.tasty-recipes-quick-create__setup' ).should( 'not.exist' );
+
+			closeModal();
+		} );
+
+		it( 'should not offer Quick edit when editing without a connection', () => {
+			cy.createTastyRecipe( { title: 'No AI Edit Recipe' } );
+			openEditModal( 'No AI Edit Recipe' );
+
+			cy.get( '.tasty-recipes-quick-action' ).should( 'not.exist' );
+
+			closeModal();
+		} );
+
+		it( 'should connect another provider by pressing Enter in the key field', () => {
+			const anthropicStatus = {
+				...connectedStatus,
+				provider: 'anthropic',
+				model: 'claude-haiku',
+				modelLabel: 'claude-haiku',
+			};
+
+			cy.intercept( 'POST', aiRoute( 'connection' ), {
+				statusCode: 200,
+				body: { status: anthropicStatus, models },
+			} ).as( 'connect' );
+			stubModels( anthropicStatus );
+
+			visitSettings();
+			stubTracking();
+
+			cy.get( '#tasty-recipes-ai-provider .tasty-react-select__control', {
+				timeout: 10_000,
+			} )
+				.scrollIntoView()
+				.click();
+			cy.contains( '.tasty-react-select__option', 'Anthropic' ).click();
+
+			cy.contains( '.tasty-recipes-ai-key-link', 'Get your Anthropic API key' )
+				.should( 'have.attr', 'href', 'https://platform.claude.com/settings/keys' );
+
+			cy.get( 'input#tasty-recipes-ai-api-key' ).type( 'short' );
+			cy.contains( 'button', /^Connect$/ ).should( 'be.disabled' );
+
+			cy.get( 'input#tasty-recipes-ai-api-key' ).type( '-enough-key{enter}' );
+			cy.wait( '@connect' )
+				.its( 'request.body' )
+				.should( 'deep.equal', {
+					provider: 'anthropic',
+					api_key: 'short-enough-key',
+				} );
+			cy.get( '.tasty-recipes-ai-connected-name' ).should( 'have.text', 'Anthropic' );
+		} );
+
+		it( 'should connect with a key from wp-config.php', () => {
+			cy.intercept( 'POST', aiRoute( 'connection' ), {
+				statusCode: 200,
+				body: {
+					status: { ...connectedStatus, keySource: 'constant', keyHint: '' },
+					models,
+				},
+			} ).as( 'connect' );
+			stubModels( { ...connectedStatus, keySource: 'constant', keyHint: '' } );
+
+			visitSettings( {
+				providers: providers.map( ( item ) => ( {
+					...item,
+					hasConstantKey: 'openai' === item.id,
+				} ) ),
+			} );
+
+			cy.contains( 'set in wp-config.php', { timeout: 10_000 } ).should( 'be.visible' );
+			cy.get( 'input#tasty-recipes-ai-api-key' ).should( 'not.exist' );
+			cy.get( '.tasty-recipes-ai-key-link' ).should( 'not.exist' );
+
+			cy.contains( 'button', /^Connect$/ ).should( 'be.enabled' ).click();
+			cy.wait( '@connect' )
+				.its( 'request.body' )
+				.should( 'deep.equal', { provider: 'openai', api_key: '' } );
+			cy.get( '.tasty-recipes-ai-connected-key' ).should(
+				'contain',
+				'Key from wp-config.php'
+			);
+		} );
+
+		it( 'should ask to reconnect when the saved key can’t be read', () => {
+			visitSettings( { needsReconnect: true } );
+
+			cy.get( '.tasty-recipes-ai-error', { timeout: 10_000 } ).should(
+				'contain',
+				'can no longer be read'
+			);
+			cy.get( 'input#tasty-recipes-ai-api-key' ).should( 'be.enabled' );
+		} );
+
+		it( 'should block connecting when the server can’t encrypt keys', () => {
+			visitSettings( { canEncrypt: false } );
+
+			cy.get( '.tasty-recipes-ai-error', { timeout: 10_000 } ).should(
+				'contain',
+				'can’t encrypt API keys'
+			);
+			cy.get( 'input#tasty-recipes-ai-api-key' ).should( 'be.disabled' );
+			cy.contains( 'button', /^Connect$/ ).should( 'be.disabled' );
+		} );
+	} );
+
+	describe( 'model settings', () => {
+		it( 'should change the model and mark the recommended one', () => {
+			const status = { ...connectedStatus, recommended: 'gpt-4.1' };
+
+			stubModels( status );
+			cy.intercept( 'POST', aiRoute( 'model' ), {
+				statusCode: 200,
+				body: { ...status, model: 'gpt-4.1', modelLabel: 'gpt-4.1' },
+			} ).as( 'saveModel' );
+
+			visitSettings( status );
+			stubTracking();
+			cy.wait( '@models' );
+
+			cy.get( '.tasty-recipes-ai-model-name' ).should( 'have.text', 'gpt-4o' );
+			cy.contains( 'AI features in Tasty Recipes will use this model.' ).should(
+				'be.visible'
+			);
+
+			cy.get( 'button[aria-label="Edit AI model"]' ).click();
+			cy.get( '.tasty-recipes-ai-model-select .tasty-react-select__control' ).click();
+			cy.contains( '.tasty-react-select__option', 'gpt-4.1 (Recommended)' ).click();
+
+			cy.wait( '@saveModel' )
+				.its( 'request.body' )
+				.should( 'deep.equal', { model: 'gpt-4.1' } );
+			cy.get( '.tasty-recipes-ai-model-name' ).should(
+				'have.text',
+				'gpt-4.1 (Recommended)'
+			);
+			cy.get( '@track' ).should( 'have.been.calledWithMatch', 'ai_connection_action', {
+				action: 'model',
+				success: true,
+			} );
+		} );
+
+		it( 'should ask for a model when none is saved', () => {
+			const status = { ...connectedStatus, model: '', modelLabel: '' };
+
+			stubModels( status );
+			visitSettings( status );
+			cy.wait( '@models' );
+
+			cy.contains( 'Choose the model AI features should use.' ).should( 'be.visible' );
+			cy.get( '.tasty-recipes-ai-model-select' ).should( 'be.visible' );
+			cy.contains( 'button', 'Test Connection' ).should( 'be.disabled' );
+		} );
+
+		it( 'should not show the model hint for an automatic model', () => {
+			const status = { ...connectedStatus, modelIsAuto: true };
+
+			stubModels( status );
+			visitSettings( status );
+			cy.wait( '@models' );
+
+			cy.get( '.tasty-recipes-ai-model-name' ).should( 'have.text', 'gpt-4o' );
+			cy.contains( 'AI features in Tasty Recipes will use this model.' ).should(
+				'not.exist'
 			);
 		} );
 	} );
