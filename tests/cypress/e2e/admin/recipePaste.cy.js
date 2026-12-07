@@ -13,8 +13,12 @@ describe( 'Recipe Paste', () => {
 			.find( '.tasty-recipes-block-placeholder-buttons', {
 				timeout: 10_000,
 			} )
-			.contains( 'button', 'Paste a recipe' )
+			.contains( 'button', 'Quick create' )
 			.click();
+		cy.contains(
+			'.tasty-recipes-quick-create__menu button',
+			'Paste a recipe'
+		).click();
 
 		cy.get( '.tasty-recipes-modal', { timeout: 10_000 } ).should(
 			'be.visible'
@@ -90,7 +94,7 @@ describe( 'Recipe Paste', () => {
 		cy.get( '.tasty-recipes-frame-toolbar' ).should( 'be.visible' );
 	} );
 
-	it( 'should not offer pasting when creating a recipe from the recipes list', () => {
+	it( 'should open the form, not the paste panel, from the recipes list', () => {
 		cy.visit( '/wp-admin/edit.php?post_type=tasty_recipe' );
 		cy.get(
 			'#tasty-create-recipe, .tasty-recipes-empty-actions .tasty-button-primary',
@@ -103,7 +107,11 @@ describe( 'Recipe Paste', () => {
 			'be.visible'
 		);
 		cy.get( '.tasty-recipes-paste-panel' ).should( 'not.exist' );
-		cy.get( '.tasty-recipes-frame-title button' ).should( 'not.exist' );
+		cy.get( '.tasty-recipes-frame-title .tasty-recipes-quick-action' ).should(
+			'contain',
+			'Quick create'
+		);
+		cy.get( '.tasty-recipes-modal-close' ).click( { force: true } );
 	} );
 
 	it( 'should fill the form directly from a Google Docs paste', () => {

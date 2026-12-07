@@ -1,6 +1,10 @@
 @use "components/core-modal";
 @use "components/recipe-form";
 @use "components/recipe-paste";
+@use "components/ai-assist";
+@use "components/quick-create";
+
+@include quick-create.modal;
 
 .tasty-recipes-modal-container {
 

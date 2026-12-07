@@ -1,0 +1,180 @@
+.tasty-recipes-quick-create__item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding-right: 10px;
+	border-radius: 4px;
+
+	&:not(.is-disabled):hover {
+		background: #F0F0F0;
+	}
+}
+
+.tasty-recipes-quick-create__action {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+	padding: 10px 12px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: #1E1E1E;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+
+	&:focus {
+		outline: none;
+		box-shadow: none;
+	}
+
+	&:focus-visible {
+		background: #F0F0F0;
+	}
+
+	&:disabled {
+		color: #949494;
+		cursor: default;
+	}
+
+	svg {
+		flex-shrink: 0;
+	}
+}
+
+.tasty-recipes-quick-create__text {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.tasty-recipes-quick-create__title {
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+.tasty-recipes-quick-create__info {
+	font-size: 12px;
+	line-height: 1.4;
+	color: #757575;
+
+	:disabled & {
+		color: #949494;
+	}
+}
+
+.tasty-recipes-quick-create__setup {
+	display: inline-flex;
+	align-items: center;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	height: 28px;
+	padding: 0 12px;
+	border: 1px solid #DDDDDD;
+	border-radius: 14px;
+	color: #1E1E1E;
+	font-size: 12px;
+	text-decoration: none;
+
+	&:hover,
+	&:focus {
+		border-color: #1E1E1E;
+		color: #1E1E1E;
+	}
+}
+
+// A mixin so only editor.scss outputs the modal styles.
+@mixin modal {
+	.tasty-recipes-modal-container {
+
+		.tasty-recipes-frame-title {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+
+			h1 {
+				padding-right: 0;
+			}
+		}
+
+		.tasty-recipes-quick-action__wrapper {
+			position: relative;
+		}
+
+		.tasty-recipes-quick-action {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			height: 28px;
+			margin: 0;
+			padding: 0 12px;
+			border: 1px solid var(--pink, #ED4996);
+			border-radius: 999px;
+			background: transparent;
+			color: var(--pink, #ED4996);
+			font-family: 'Inter', sans-serif;
+			font-size: 13px;
+			font-weight: 500;
+			line-height: 1;
+			white-space: nowrap;
+			cursor: pointer;
+
+			&:hover,
+			&.is-active {
+				border-color: #EAA6C6;
+				background: #F9E7F0;
+				color: #C24477;
+			}
+
+			&:focus-visible {
+				outline: 2px solid #ED4996;
+				outline-offset: 1px;
+			}
+
+			&:disabled {
+				opacity: 0.5;
+				cursor: default;
+				pointer-events: none;
+			}
+		}
+
+		.tasty-recipes-quick-action__menu {
+			position: absolute;
+			top: calc(100% + 6px);
+			left: 0;
+			z-index: 10;
+			width: 320px;
+			padding: 6px;
+			border: 1px solid #E1E4EA;
+			border-radius: 8px;
+			background: #fff;
+			box-shadow: 0 8px 24px rgba(24, 27, 37, 0.12);
+			font-family: 'Inter', sans-serif;
+
+			&:focus {
+				outline: none;
+			}
+
+			.tasty-recipes-quick-create__title {
+				font-size: 14px;
+				font-weight: 500;
+			}
+
+			// The modal styles every link blue without a bottom border.
+			.tasty-recipes-quick-create__setup {
+				border: 1px solid #DDDDDD;
+				border-radius: 14px;
+				color: #1E1E1E;
+
+				&:hover,
+				&:focus {
+					border-color: #1E1E1E;
+					color: #1E1E1E;
+					box-shadow: none;
+				}
+			}
+		}
+	}
+}

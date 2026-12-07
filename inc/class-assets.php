@@ -15,6 +15,7 @@ use Tasty_Recipes\Designs\Template;
 use Tasty_Recipes\Block_Editor;
 use Tasty_Recipes\Settings;
 use Tasty_Recipes\Recipe_Explorer;
+use Tasty_Recipes\Integrations\Nutrifox\Connection as Nutrifox_Connection;
 
 /**
  * Registers all scripts and styles.
@@ -228,6 +229,9 @@ class Assets {
 					'settings'       => self::get_settings_tab_options(),
 					'converters'     => self::get_converters_data(),
 					'optionNames'    => $option_names,
+					// Status only (provider, model, last 4 characters); never the key.
+					'aiConnection'   => current_user_can( Admin::CAPABILITY ) ? AI\Connection::get_public_status() : null,
+					'nutrifox'       => Nutrifox_Connection::get_editor_data(),
 				)
 			);
 		}
@@ -592,6 +596,7 @@ class Assets {
 				'cooking'   => $cooking_attributes,
 				'nutrition' => $nutrition_attributes,
 			),
+			'nutrifox'               => Nutrifox_Connection::get_editor_data(),
 		);
 
 		// Add additional keys needed by the editor.
@@ -601,6 +606,8 @@ class Assets {
 			true
 		);
 		$editor_data['modifyNonce']                   = wp_create_nonce( 'tasty_recipes_modify_recipe' );
+		// Whether AI features are ready in the editor; never the key.
+		$editor_data['ai'] = AI\Connection::get_editor_status();
 
 		/**
 		 * Filters the recipe editor data sent to the client.
@@ -650,6 +657,11 @@ class Assets {
 	public static function action_wp_print_styles() {
 		$recipe_id = (int) get_query_var( Content_Model::get_print_query_var() );
 		if ( ! is_singular() || ! $recipe_id ) {
+			return;
+		}
+
+		// Password-protected posts don't load the print template, so skip its assets too.
+		if ( post_password_required( get_queried_object() ) ) {
 			return;
 		}
 
@@ -761,7 +773,8 @@ class Assets {
 	}
 
 	/**
-	 * Gets the current post ID from query args when global $post isn't set.
+	 * Gets the current post ID, using the `post` query arg only when the
+	 * current user can edit that post.
 	 *
 	 * @return int
 	 */
@@ -776,6 +789,12 @@ class Assets {
 
 		if ( $param_id === 0 ) {
 			return self::get_auto_draft_id();
+		}
+
+		// On init some post types aren't registered yet, so the capability can't be checked. Fall back
+		// in that case too; the editor screens localize this value again once the post is loaded.
+		if ( ! post_type_exists( (string) get_post_type( $param_id ) ) || ! current_user_can( 'edit_post', $param_id ) ) {
+			return $post ? $post->ID : self::get_auto_draft_id();
 		}
 
 		return $param_id;
@@ -858,10 +877,13 @@ class Assets {
 			}
 		}
 
-		$star_color         = isset( $settings['star_color'] ) ? (string) $settings['star_color'] : '';
-		$comment_star_color = Ratings::get_comment_form_star_color( $star_color );
-		if ( '' !== $comment_star_color ) {
-			$css_vars['--tr-comment-star-color'] = $comment_star_color;
+		// Ratings can be an older version mid-update, so check the helper exists.
+		if ( is_callable( array( Ratings::class, 'get_comment_form_star_color' ) ) ) {
+			$star_color         = isset( $settings['star_color'] ) ? (string) $settings['star_color'] : '';
+			$comment_star_color = Ratings::get_comment_form_star_color( $star_color );
+			if ( '' !== $comment_star_color ) {
+				$css_vars['--tr-comment-star-color'] = $comment_star_color;
+			}
 		}
 
 		$css_vars = (array) apply_filters( 'tasty_recipes_css_vars', $css_vars, $settings );

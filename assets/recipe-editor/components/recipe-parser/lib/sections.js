@@ -6,7 +6,8 @@ export const getDefaultSections = () => [
 		label: __( 'Description', 'tasty-recipes-lite' ),
 		format: 'rich',
 		patterns: [
-			/^(description|summary|introduction|intro|about( this| the)? recipe)$/,
+			/^((short|recipe) )?(description|summary)$/,
+			/^(introduction|intro|about( this| the)? recipe)$/,
 		],
 	},
 	{
@@ -33,7 +34,7 @@ export const getDefaultSections = () => [
 		format: 'rich',
 		patterns: [
 			/^((recipe|cook('|’)?s|chef('|’)?s|kitchen)\s+)?(notes?|tips?)$/,
-			/^(tips (and|&) tricks|variations?|substitutions?|storage( (and|&) reheating)?|make[- ]ahead.{0,20}|to store|serving suggestions?)$/,
+			/^(tips (and|&) (tricks|notes)|notes (and|&) tips|variations?|substitutions?|storage( (and|&) reheating)?|make[- ]ahead.{0,20}|to store|serving suggestions?)$/,
 		],
 	},
 ];
@@ -42,8 +43,15 @@ export const getDefaultSections = () => [
 const NUTRITION_PATTERN =
 	/^nutrition(al)?( facts| information| info)?( \(?per serving\)?)?$/;
 
+// AI chats prefix headings with emoji ("🛒 Ingredients", "👩‍🍳 Instructions").
+const LEADING_EMOJI_PATTERN =
+	/^[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200D\uFE0F\s]+/u;
+
+export const stripLeadingEmoji = text =>
+	String( text || '' ).replace( LEADING_EMOJI_PATTERN, '' );
+
 const normalizeHeading = text =>
-	String( text || '' )
+	stripLeadingEmoji( text )
 		.toLowerCase()
 		.replace( /^#+\s*/, '' )
 		.replace( /[:.]\s*$/, '' )
@@ -61,8 +69,13 @@ export const matchSectionHeading = ( sections, text ) => {
 		return 'nutrition';
 	}
 
-	const section = sections.find( item =>
-		( item.patterns || [] ).some( pattern => pattern.test( heading ) )
+	// `headings` are plain words a recipe type adds, matched as whole headings.
+	const section = sections.find(
+		item =>
+			( item.patterns || [] ).some( pattern => pattern.test( heading ) ) ||
+			( item.headings || [] ).some(
+				word => normalizeHeading( word ) === heading
+			)
 	);
 
 	return section ? section.name : null;

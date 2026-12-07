@@ -6,14 +6,18 @@ import {
 } from './details';
 import { getPastedLines } from './lines';
 import { buildFieldHtml, mergeSectionLines } from './build';
-import { isSubheading, matchSectionHeading } from './sections';
+import {
+	isSubheading,
+	matchSectionHeading,
+	stripLeadingEmoji,
+} from './sections';
 
 export const UNSORTED = 'unsorted';
 
 const SENTENCE_END_PATTERN = /[.!?]$/;
 const INLINE_SECTION_PATTERN = /^([^:]{2,40}):\s*(\S.*)$/;
 const GENERIC_RICH_HEADING_PATTERN =
-	/^((recipe|cook('|’)?s|chef('|’)?s|kitchen)\s+)?(notes?|tips?|description|summary|introduction|intro)\s*:?$/i;
+	/^((recipe|cook('|’)?s|chef('|’)?s|kitchen|short)\s+)?(notes?|tips?|tips (and|&) notes|notes (and|&) tips|description|summary|introduction|intro)\s*:?$/i;
 const QUANTITY_PATTERN =
 	/^([\d½⅓⅔¼¾⅛⅜⅝⅞]|(a|an|one|two|three|four|half|pinch|dash|handful|few)\b)/i;
 
@@ -37,6 +41,12 @@ const matchOption = ( options, value ) => {
 		) || ''
 	);
 };
+
+// Inside Notes, "Make ahead: …" is a labelled tip like "Freezing: …", not a
+// second Notes heading. Only generic labels ("Tips:") are dropped there.
+const keepsInlineLabel = ( sections, sectionName, label ) =>
+	'rich' === sections.find( item => item.name === sectionName )?.format &&
+	! GENERIC_RICH_HEADING_PATTERN.test( label );
 
 const looksLikeTitle = line =>
 	line.text.length <= 100 &&
@@ -143,7 +153,7 @@ export const parseRecipe = ( input, { sections, detailFields } ) => {
 				return;
 			}
 
-			openChunk( section, line.text, line.headingLevel );
+			openChunk( section, stripLeadingEmoji( line.text ), line.headingLevel );
 			return;
 		}
 
@@ -183,6 +193,9 @@ export const parseRecipe = ( input, { sections, detailFields } ) => {
 			inNutrition = false;
 			if ( current?.kind !== inlineSection ) {
 				openChunk( inlineSection, inline[ 1 ] );
+			} else if ( keepsInlineLabel( sections, inlineSection, inline[ 1 ] ) ) {
+				current.lines.push( line );
+				return;
 			}
 			current.lines.push( { ...line, text: inline[ 2 ], isHeading: false } );
 			return;
@@ -280,4 +293,20 @@ export const getChunkLines = ( chunk, section ) => {
 	}
 
 	return [ { text: chunk.heading, isHeading: true }, ...chunk.lines ];
+};
+
+export const parseRecipeFields = ( input, source, { sections, detailFields } ) => {
+	const parsed = parseRecipe( input, { sections, detailFields } );
+	const values = buildParsedRecipe( parsed, { sections } );
+
+	return {
+		values,
+		stats: {
+			source,
+			fields_found: Object.keys( values ).length,
+			unsorted_count: parsed.chunks.filter(
+				chunk => UNSORTED === chunk.kind
+			).length,
+		},
+	};
 };

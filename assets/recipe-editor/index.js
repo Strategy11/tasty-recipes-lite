@@ -13,6 +13,7 @@ window.tastyRecipesMountRecipeEditor = ( el, initialRecipe, options = {} ) => {
 			initialRecipe={ initialRecipe }
 			config={ window.tastyRecipesRecipeEditorData }
 			initialView={ options?.initialView }
+			initialPhoto={ options?.photo }
 			entryPoint={ options?.entryPoint }
 		/>
 	);

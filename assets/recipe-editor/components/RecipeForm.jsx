@@ -1,12 +1,14 @@
 import {
+	createPortal,
 	Fragment,
 	useState,
 	useMemo,
 	useEffect,
 	useRef,
 } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { applyFilters } from '@wordpress/hooks';
+import classNames from 'classnames';
 import { FieldGroup } from './FieldGroup';
 import { DescriptionFormatTip } from './DescriptionFormatTip';
 import {
@@ -15,13 +17,28 @@ import {
 	InstructionsList,
 } from './recipe-row-list';
 import { RichTextarea } from './RichTextarea';
+import { AiAssistPanel, updateRecipe } from './ai-assist/AiAssist';
+import { ModalQuickAction } from './quick-create/ModalQuickAction';
+import { scrollToTop, useQuickCreate } from './quick-create/useQuickCreate';
 import { ImageField } from './ImageField';
 import {
 	getDefaultSections,
+	getPasteLabels,
+	parseRecipeFields,
 	PasteFilledNotice,
 	PasteRecipePanel,
+	PhotoReadingNotice,
 } from './recipe-parser';
+import {
+	getNutrifoxConfig,
+	NutrifoxPanel,
+	useLabelActions,
+	useNutrifoxConnection,
+} from './nutrifox';
 import { trackUsage } from '../track';
+
+const DefaultNutritionSource = ( { renderGroup, renderNutrifoxPanel } ) =>
+	renderGroup( { beforeFields: renderNutrifoxPanel(), showFields: true } );
 
 const FormatTipField = ( {
 	field,
@@ -52,6 +69,7 @@ export const RecipeForm = ( {
 	initialRecipe,
 	config,
 	initialView = 'form',
+	initialPhoto = null,
 	entryPoint = 'unknown',
 } ) => {
 	const defaultRecipeType = config.defaultRecipeType || 'recipe';
@@ -76,6 +94,7 @@ export const RecipeForm = ( {
 	// so filling them from a paste remounts them with the new values.
 	const [ formRevision, setFormRevision ] = useState( 0 );
 	const [ pasteResult, setPasteResult ] = useState( null );
+	const isEditing = Boolean( initialRecipe?.id );
 
 	const shouldUseClassicEditor = ( field ) => {
 		const decisions = classicEditorFieldsRef.current;
@@ -112,9 +131,25 @@ export const RecipeForm = ( {
 	const nutrifoxLogoUrl =
 		window.tastyRecipesEditorModalData.pluginURL +
 		'/assets/images/nutrifox-logo.png';
+	const nutrifoxConfig = getNutrifoxConfig();
+	const nutrifox = useNutrifoxConnection();
+	const NutritionSource = useMemo(
+		() =>
+			applyFilters(
+				'tasty_recipes_recipe_editor_nutrition_source',
+				DefaultNutritionSource
+			),
+		[]
+	);
 
 	const handleRecipeChange = ( field, value ) =>
 		setRecipe( ( prev ) => ( { ...prev, [ field ]: value } ) );
+	const nutrifoxLabel = useLabelActions( {
+		restBase: nutrifoxConfig.restBase,
+		recipe,
+		isConnected: nutrifox.isConnected,
+		onChange: handleRecipeChange,
+	} );
 
 	const modalTitles = {
 		create: __( 'Create Recipe', 'tasty-recipes-lite' ),
@@ -251,6 +286,8 @@ export const RecipeForm = ( {
 			.map( ( section ) => ( {
 				...section,
 				label: fieldLabels[ section.name ] || section.label,
+				// Extra heading words for this recipe type, from `typeSettings`.
+				headings: typeSettings.pasteHeadings?.[ section.name ] || [],
 			} ) ),
 		recipeType,
 		recipe
@@ -265,13 +302,14 @@ export const RecipeForm = ( {
 			...( showNutritionGroup ? nutritionAttributes : {} ),
 		} ).filter( ( [ , field ] ) => ! field.is_pro )
 	);
-	const handlePasteFill = ( parsedValues, { stats } ) => {
-		const values = applyFilters(
-			'tasty_recipes_recipe_parser_result',
-			parsedValues,
-			recipe,
-			recipeType
-		);
+	// Text read by the AI never fills nutrition, so it can't make up nutrition facts.
+	const aiDetailFields = Object.fromEntries(
+		Object.entries( pasteDetailFields ).filter(
+			( [ name ] ) => ! ( name in nutritionAttributes )
+		)
+	);
+	// Fills the form with new values in one step that the notice can undo.
+	const fillRecipe = ( values, { message = '', origin = 'paste' } = {} ) => {
 		const filled = Object.keys( values );
 		// Some fields keep their value under another key (Total Time reads
 		// `total_time_raw`), so store each value where its field reads it.
@@ -282,15 +320,11 @@ export const RecipeForm = ( {
 			] )
 		);
 
-		trackUsage( 'recipe_paste_parsed', {
-			...stats,
-			entry_point: entryPoint,
-			fields_filled: filled.length,
-		} );
-
 		classicEditorFieldsRef.current = {};
 		setPasteResult( {
 			count: filled.length,
+			message,
+			origin,
 			previous: filled.length ? recipe : null,
 		} );
 		setRecipe( { ...recipe, ...recipeValues } );
@@ -298,14 +332,167 @@ export const RecipeForm = ( {
 		setView( 'form' );
 	};
 
+	const handlePasteFill = ( parsedValues, { stats } ) => {
+		const values = applyFilters(
+			'tasty_recipes_recipe_parser_result',
+			parsedValues,
+			recipe,
+			recipeType
+		);
+
+		trackUsage( 'recipe_paste_parsed', {
+			...stats,
+			entry_point: quickCreate.getPasteEntryPoint(),
+			recipe_type: recipeType,
+			fields_filled: Object.keys( values ).length,
+		} );
+
+		fillRecipe( values );
+	};
+
+	const pasteLabels = getPasteLabels( typeSettings.pasteLabels );
+
+	const aiModelName = editorConfig.ai?.model || editorConfig.ai?.provider;
+	const photoReadingMessage = aiModelName
+		? sprintf( pasteLabels.readingWith, aiModelName )
+		: pasteLabels.reading;
+
+	const fillFromPhoto = ( text ) => {
+		const { values, stats } = parseRecipeFields(
+			{ html: '', text },
+			'photo',
+			{ sections: pasteSections, detailFields: aiDetailFields }
+		);
+
+		if ( ! Object.keys( values ).length ) {
+			handlePasteEmpty( { source: 'photo' } );
+			return false;
+		}
+
+		handlePasteFill( values, { stats } );
+		return true;
+	};
+
+	const quickCreate = useQuickCreate( {
+		ai: editorConfig.ai,
+		recipeType,
+		initialView,
+		initialPhoto,
+		entryPoint,
+		setView,
+		fillFromPhoto,
+	} );
+	const { aiMode, photoReading, photoPicker } = quickCreate;
+	const isDescribing = 'describe' === aiMode;
+
+	// Only fields this form shows can be changed. Nutrition is left out, so the
+	// AI never makes up nutrition facts.
+	const aiFieldNames = [
+		...visibleFieldNames,
+		...Object.keys( pasteDetailFields ),
+	].filter( ( name ) => ! ( name in nutritionAttributes ) );
+	const canUseAi = Boolean( editorConfig.ai?.ready );
+	const updateLabels = {
+		label: __(
+			'What should the AI change in this recipe?',
+			'tasty-recipes-lite'
+		),
+		placeholder: __(
+			'e.g. Make it gluten-free and double the servings',
+			'tasty-recipes-lite'
+		),
+	};
+	const describeLabels = {
+		label: __( 'Describe the recipe to write', 'tasty-recipes-lite' ),
+		placeholder: __(
+			'e.g. A one-pan lemon chicken with potatoes for four, ready in under an hour',
+			'tasty-recipes-lite'
+		),
+		...( typeSettings.describeLabels || {} ),
+	};
+
+	const handlePasteEmpty = ( { source } ) =>
+		trackUsage( 'recipe_paste_empty', {
+			source,
+			entry_point: quickCreate.getPasteEntryPoint(),
+			recipe_type: recipeType,
+		} );
+
+	const handlePasteCancel = () => {
+		trackUsage( 'recipe_paste_cancelled', {
+			entry_point: quickCreate.getPasteEntryPoint(),
+			recipe_type: recipeType,
+		} );
+		setView( 'form' );
+	};
+
+	const handleRecipeAiUpdate = async ( request ) => {
+		let fields;
+		try {
+			fields = await updateRecipe(
+				request,
+				recipe,
+				aiFieldNames,
+				recipeType
+			);
+		} catch ( error ) {
+			// The panel shows the error; only its code is sent.
+			trackUsage( 'recipe_ai_assist_used', {
+				success: false,
+				error_code: error?.code || 'unknown',
+				recipe_type: recipeType,
+			} );
+			throw error;
+		}
+		const values = Object.fromEntries(
+			Object.entries( fields ).filter( ( [ name ] ) =>
+				aiFieldNames.includes( name )
+			)
+		);
+		const count = Object.keys( values ).length;
+
+		trackUsage( 'recipe_ai_assist_used', {
+			success: true,
+			fields_changed: count,
+			recipe_type: recipeType,
+		} );
+
+		quickCreate.closeAi();
+		fillRecipe( values, {
+			origin: 'ai_assist',
+			message: sprintf(
+				/* translators: %d: number of recipe fields updated. */
+				_n(
+					'Updated %d field.',
+					'Updated %d fields.',
+					count,
+					'tasty-recipes-lite'
+				),
+				count
+			),
+		} );
+	};
+
+	const modalHeader = document.querySelector(
+		'.tasty-recipes-modal-container .tasty-recipes-frame-title'
+	);
+	const showQuickAction =
+		'form' === view && modalHeader && ( canUseAi || ! isEditing );
+
 	const handlePasteUndo = () => {
 		if ( ! pasteResult?.previous ) {
 			return;
 		}
 
-		trackUsage( 'recipe_paste_undone', {
-			fields_filled: pasteResult.count,
-		} );
+		trackUsage(
+			'ai_assist' === pasteResult.origin
+				? 'recipe_ai_assist_undone'
+				: 'recipe_paste_undone',
+			{
+				fields_filled: pasteResult.count,
+				recipe_type: recipeType,
+			}
+		);
 		classicEditorFieldsRef.current = {};
 		setRecipe( pasteResult.previous );
 		setPasteResult( null );
@@ -322,9 +509,7 @@ export const RecipeForm = ( {
 		container?.classList.toggle( 'tasty-recipes-is-pasting', 'paste' === view );
 
 		// Switching views changes the content height; start each at the top.
-		container
-			?.querySelector( '.tasty-recipes-frame-content' )
-			?.scrollTo( 0, 0 );
+		scrollToTop();
 
 		return () => {
 			container?.classList.remove( 'tasty-recipes-is-pasting' );
@@ -351,23 +536,67 @@ export const RecipeForm = ( {
 
 	return (
 		<form
-			className={ `tasty-framework${
-				'paste' === view ? ' is-pasting-recipe' : ''
-			}` }
+			className={ classNames( 'tasty-framework', {
+				'is-pasting-recipe': 'paste' === view,
+				'is-reading-photo': quickCreate.isReadingPhoto,
+			} ) }
 		>
 			<input type="hidden" name="id" value={ recipe.id } />
 			<input type="hidden" name="recipe_type" value={ recipeType } />
 			{ 'paste' === view && (
 				<PasteRecipePanel
 					sections={ pasteSections }
-					detailFields={ pasteDetailFields }
-					onCancel={ () => setView( 'form' ) }
+					detailFields={
+						'photo' === quickCreate.pastePrefill.source
+							? aiDetailFields
+							: pasteDetailFields
+					}
+					labels={ typeSettings.pasteLabels }
+					initialText={ quickCreate.pastePrefill.text }
+					initialSource={ quickCreate.pastePrefill.source }
+					onCancel={ handlePasteCancel }
 					onFill={ handlePasteFill }
+					onEmpty={ handlePasteEmpty }
+				/>
+			) }
+			{ showQuickAction &&
+				createPortal(
+					<ModalQuickAction
+						ai={ editorConfig.ai }
+						isEditing={ isEditing }
+						isDisabled={ quickCreate.isReadingPhoto }
+						isEditOpen={ Boolean( aiMode ) }
+						labels={ typeSettings.quickCreateLabels }
+						onSelect={ quickCreate.selectQuickCreate }
+						onToggleEdit={ quickCreate.toggleQuickEdit }
+					/>,
+					modalHeader
+				) }
+			{ photoPicker.input }
+			{ 'form' === view && photoReading.reading && (
+				<PhotoReadingNotice
+					preview={ photoReading.reading.preview }
+					message={ photoReadingMessage }
+					error={ photoReading.reading.error }
+					onCancel={ photoReading.cancel }
+					onRetry={ photoPicker.open }
+				/>
+			) }
+			{ canUseAi && 'form' === view && aiMode && (
+				<AiAssistPanel
+					key={ aiMode }
+					className="tasty-recipes-ai-assist--recipe"
+					{ ...( isDescribing ? describeLabels : updateLabels ) }
+					submitLabel={ isDescribing ? '' : buttonLabels.edit }
+					maxLength={ 1000 }
+					onGenerate={ handleRecipeAiUpdate }
+					onClose={ quickCreate.closeAi }
 				/>
 			) }
 			{ 'form' === view && pasteResult && (
 				<PasteFilledNotice
 					count={ pasteResult.count }
+					message={ pasteResult.message }
 					onUndo={ handlePasteUndo }
 					onDismiss={ () => setPasteResult( null ) }
 				/>
@@ -394,7 +623,7 @@ export const RecipeForm = ( {
 					<FormatTipField
 						field={ descriptionField }
 						isFormatTipDismissed={ isFormatTipDismissed }
-						isRevealed={ 'description' === formatTipAnchor }
+												isRevealed={ 'description' === formatTipAnchor }
 						modifyNonce={ config.modifyNonce }
 						onDismiss={ () => setIsFormatTipDismissed( true ) }
 						onFocus={ () => setFormatTipAnchor( 'description' ) }
@@ -465,7 +694,7 @@ export const RecipeForm = ( {
 								key={ field.name }
 								field={ field }
 								isFormatTipDismissed={ isFormatTipDismissed }
-								isRevealed={ 'notes' === formatTipAnchor }
+																isRevealed={ 'notes' === formatTipAnchor }
 								modifyNonce={ config.modifyNonce }
 								onDismiss={ () => setIsFormatTipDismissed( true ) }
 								onFocus={ () => setFormatTipAnchor( 'notes' ) }
@@ -540,111 +769,44 @@ export const RecipeForm = ( {
 					</fieldset>
 				</section>
 				{ showNutritionGroup && (
-					<FieldGroup
-						className="tasty-recipes-nutrition"
-						group="nutrition"
-						heading={ nutritionHeading }
+					<NutritionSource
+						// Remounts after a paste or undo, so the source matches the filled values.
+						initialRecipe={ recipe }
 						fields={ nutritionAttributes }
-						initialFieldValues={ recipe }
-						onFieldChange={ handleRecipeChange }
-						defaultCollapsed
-						renderBeforeFields={ () => (
-							<fieldset className="tasty-recipes-nutrifox-container">
-								<div className="tasty-recipes-nutrifox-card-head">
-									<label htmlFor="tasty-recipes-recipe-nutrifox_id">
-										{ attributes.nutrition.nutrifox_id.label }
-										<span
-											className="tasty-tooltip-icon"
-											tabIndex={ 0 }
-											role="img"
-											aria-label={ __(
-												'What is this?',
-												'tasty-recipes-lite'
-											) }
-											data-tasty-tooltip={ __(
-												'Pull nutrition automatically from your existing Nutrifox recipe.',
-												'tasty-recipes-lite'
-											) }
-										/>
-									</label>
-									<a
-										className="nutrifox-logo"
-										href="https://nutrifox.com/?utm_source=tasty-recipes&utm_medium=dashboard&utm_campaign=recipe-editor"
-										target="_blank"
-										rel="noopener noreferrer"
-										aria-label={ __(
-											'Nutrifox',
-											'tasty-recipes-lite'
-										) }
-									>
-										<img
-											alt=""
-											src={ nutrifoxLogoUrl }
-											width="96"
-											height="22"
-										/>
-									</a>
-								</div>
-								<input
-									id="tasty-recipes-recipe-nutrifox_id"
-									type="text"
-									name="nutrifox_id"
-									className="inline-field"
-									placeholder={ __(
-										'Paste your Nutrifox recipe ID',
-										'tasty-recipes-lite'
-									) }
-									value={ recipe.nutrifox_id || '' }
-									onChange={ ( e ) => {
-										handleRecipeChange(
-											'nutrifox_id',
-											e.target.value
-										);
-									} }
-								/>
-								{ recipe.nutrifox_id && (
-									<a
-										className="nutrifox-edit"
-										href={ `https://nutrifox.com/recipes/${ parseInt(
-											recipe.nutrifox_id
-										) }/edit` }
-										target="_blank"
-										rel="noopener noreferrer"
-									>
-										<NutrifoxIcon />
-										{ __(
-											'Edit recipe in Nutrifox',
-											'tasty-recipes-lite'
-										) }
-									</a>
-								) }
-							</fieldset>
+						isConnected={ nutrifox.isConnected }
+						renderNutrifoxPanel={ () => (
+							<NutrifoxPanel
+								connection={ nutrifox.connection }
+								canConnect={ !! nutrifoxConfig.canConnect }
+								isConnecting={ nutrifox.isConnecting }
+								notice={ nutrifox.notice }
+								onConnect={ nutrifox.start }
+								trialUrl={ nutrifoxConfig.trialUrl }
+								nutrifoxUrl={ nutrifoxConfig.nutrifoxUrl }
+								logoUrl={ nutrifoxLogoUrl }
+								label={ nutrifoxLabel }
+							/>
 						) }
-						recipe={ recipe }
+						renderGroup={ ( { beforeFields, showFields } ) => (
+							<FieldGroup
+								className="tasty-recipes-nutrition"
+								group="nutrition"
+								heading={ nutritionHeading }
+								fields={ nutritionAttributes }
+								initialFieldValues={ recipe }
+								onFieldChange={ handleRecipeChange }
+								showFields={ showFields }
+								renderBeforeFields={ () => (
+									<div className="tasty-recipes-nutrition-source-container">
+										{ beforeFields }
+									</div>
+								) }
+								recipe={ recipe }
+							/>
+						) }
 					/>
 				) }
 			</Fragment>
 		</form>
 	);
 };
-
-const NutrifoxIcon = () => (
-	<svg
-		aria-hidden="true"
-		focusable="false"
-		style={ {
-			marginRight: '4px',
-		} }
-		data-prefix="fas"
-		data-icon="external-link-alt"
-		className="svg-inline--fa fa-external-link-alt fa-w-16"
-		role="img"
-		xmlns="http://www.w3.org/2000/svg"
-		viewBox="0 0 512 512"
-	>
-		<path
-			fill="currentColor"
-			d="M432,320H400a16,16,0,0,0-16,16V448H64V128H208a16,16,0,0,0,16-16V80a16,16,0,0,0-16-16H48A48,48,0,0,0,0,112V464a48,48,0,0,0,48,48H400a48,48,0,0,0,48-48V336A16,16,0,0,0,432,320ZM488,0h-128c-21.37,0-32.05,25.91-17,41l35.73,35.73L135,320.37a24,24,0,0,0,0,34L157.67,377a24,24,0,0,0,34,0L435.28,133.32,471,169c15,15,41,4.5,41-17V24A24,24,0,0,0,488,0Z"
-		></path>
-	</svg>
-);

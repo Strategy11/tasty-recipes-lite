@@ -1,0 +1,43 @@
+.tasty-recipes-modal-container {
+
+	.tasty-recipes-ai-assist {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		margin-bottom: 16px;
+		padding: 16px;
+		border: 1px solid #E1E4EA;
+		border-radius: 8px;
+		background-color: #F7F8FA;
+
+		textarea.tasty-recipes-ai-assist__input {
+			min-height: 64px;
+			resize: vertical;
+			background-color: #fff;
+			line-height: 22px;
+		}
+
+		&__error {
+			margin: 0;
+			color: #D92D20;
+			font-family: 'Inter', sans-serif;
+			font-size: 14px;
+			line-height: 22px;
+		}
+
+		&__footer {
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			gap: 12px;
+		}
+
+
+		.tasty-button:disabled,
+		.tasty-button:disabled:hover {
+			border-color: #F9B4D0;
+			background-color: #F9B4D0;
+			cursor: not-allowed;
+		}
+	}
+}

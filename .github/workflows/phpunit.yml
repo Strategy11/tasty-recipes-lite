@@ -1,16 +1,26 @@
 name: Run PHPUnit Tests
+run-name: ${{ github.event.action == 'labeled' && github.event.label.name != 'run tests' && format('[mirror] {0}', github.event.pull_request.title) || github.event.pull_request.title }}
 
 on:
   pull_request:
     types: [ opened, labeled, synchronize ]
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   phpunit:
+    # A label event for another label still starts a new run, and the PR only shows the
+    # newest run per workflow. In that run the job repeats the latest real result on the
+    # commit instead of running again, so the PR keeps showing it.
+    name: phpunit
     if: contains(github.event.pull_request.labels.*.name, 'run tests')
+    env:
+      MIRROR: ${{ github.event.action == 'labeled' && github.event.label.name != 'run tests' }}
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'run tests' && format('-mirror-{0}', github.run_id) || '' }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
 
     services:
@@ -31,7 +41,16 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      - name: Report earlier phpunit result
+        if: env.MIRROR == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK_NAME: phpunit
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: .github/scripts/mirror-check.sh
+
       - name: Setup PHP
+        if: env.MIRROR != 'true'
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.0'
@@ -42,9 +61,11 @@ jobs:
           coverage: none
 
       - name: Install Subversion
+        if: env.MIRROR != 'true'
         run: sudo apt-get update && sudo apt-get install -y subversion
 
       - name: Start WordPress Environment
+        if: env.MIRROR != 'true'
         run: |
           curl -O https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
           chmod +x wp-cli.phar
@@ -55,15 +76,18 @@ jobs:
           wp core install --url=http://localhost --title="Test Site" --admin_user=admin --admin_password=admin --admin_email=admin@example.com --path=/tmp/wordpress
 
       - name: Configure SSH for GitHub
+        if: env.MIRROR != 'true'
         run: |
           mkdir -p ~/.ssh
           ssh-keyscan github.com >> ~/.ssh/known_hosts
 
       - name: Get Composer cache directory
+        if: env.MIRROR != 'true'
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
 
       - name: Cache Composer dependencies
+        if: env.MIRROR != 'true'
         uses: actions/cache@v4
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
@@ -71,32 +95,39 @@ jobs:
           restore-keys: ${{ runner.os }}-php8.0-composer-
 
       - name: Install Composer Dependencies
+        if: env.MIRROR != 'true'
         env:
           COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GH_TOKEN }}"}}'
         run: composer install --dev --prefer-dist --no-progress
 
       - name: Setup pnpm
+        if: env.MIRROR != 'true'
         uses: pnpm/action-setup@v4
         with:
           version: 11.5.3
 
       - name: Setup Node with caching
+        if: env.MIRROR != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22.13
           cache: 'pnpm'
 
       - name: Install NPM Dependencies
+        if: env.MIRROR != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Download WordPress Test Suite
+        if: env.MIRROR != 'true'
         run: |
           curl -o /tmp/install-wp-tests.sh https://raw.githubusercontent.com/wp-cli/sample-plugin/master/bin/install-wp-tests.sh
           chmod +x /tmp/install-wp-tests.sh
           /tmp/install-wp-tests.sh wordpress_test root root 127.0.0.1 latest
 
       - name: Build Javascript Assets
+        if: env.MIRROR != 'true'
         run: pnpm run build
 
       - name: Run PHPUnit
+        if: env.MIRROR != 'true'
         run: composer phpunit

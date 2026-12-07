@@ -459,12 +459,12 @@ EOT;
 		);
 		// No existing style attribute with one customization.
 		$this->assertEquals(
-			'<div id="tasty-recipe-123" style="background-color: #FFF !important;" data-tasty-recipes-customization="primary-color.background-color">',
+			'<div style="background-color: #FFF !important;" id="tasty-recipe-123" data-tasty-recipes-customization="primary-color.background-color">',
 			Shortcodes::filter_tasty_recipes_recipe_card_output( '<div id="tasty-recipe-123" data-tasty-recipes-customization="primary-color.background-color">' )
 		);
 		// No existing style attribute with two customizations.
 		$this->assertEquals(
-			'<div id="tasty-recipe-123" style="border-color: #EEE !important; background-color: #FFF !important;" data-tasty-recipes-customization="secondary-color.border-color primary-color.background-color">',
+			'<div style="border-color: #EEE !important; background-color: #FFF !important;" id="tasty-recipe-123" data-tasty-recipes-customization="secondary-color.border-color primary-color.background-color">',
 			Shortcodes::filter_tasty_recipes_recipe_card_output( '<div id="tasty-recipe-123" data-tasty-recipes-customization="secondary-color.border-color primary-color.background-color">' )
 		);
 		// Existing style attribute with one customization.
@@ -477,5 +477,42 @@ EOT;
 			'<div id="tasty-recipe-123" style="color: red; border-color: #EEE !important; background-color: #FFF !important;" data-tasty-recipes-customization="secondary-color.border-color primary-color.background-color">',
 			Shortcodes::filter_tasty_recipes_recipe_card_output( '<div id="tasty-recipe-123" style="color: red;" data-tasty-recipes-customization="secondary-color.border-color primary-color.background-color">' )
 		);
+	}
+
+	/**
+	 * Ensure customization attributes can't be used to inject markup.
+	 *
+	 * @since x.x
+	 */
+	public function test_filter_tasty_recipes_recipe_card_output_ignores_injected_markup() {
+		update_option(
+			Tasty_Recipes::CUSTOMIZATION_OPTION,
+			array(
+				'primary_color' => '#FFF',
+				'star_color'    => '#F2B955',
+				'body_color'    => 'red" onclick="alert(1)',
+			)
+		);
+
+		// The attribute name inside another attribute's value is left alone, and unknown properties are dropped.
+		$payload = '<img src="x" alt="alert(1)" title=" data-tasty-recipes-customization" data-tasty-recipes-customization="star_color.onerror=eval(alt)//">';
+		$this->assertEquals( $payload, Shortcodes::filter_tasty_recipes_recipe_card_output( $payload, 'admin' ) );
+
+		// Only allowed properties are written.
+		$this->assertEquals(
+			'<span style="color: #FFF !important;" data-tasty-recipes-customization="primary-color.onclick primary-color.color">',
+			Shortcodes::filter_tasty_recipes_recipe_card_output( '<span data-tasty-recipes-customization="primary-color.onclick primary-color.color">', 'admin' )
+		);
+		$this->assertEquals(
+			'<div style="background-color: #FFF !important; outline-color: #FFF !important;" data-tasty-recipes-customization="primary-color.background-color primary-color.outline-color">',
+			Shortcodes::filter_tasty_recipes_recipe_card_output( '<div data-tasty-recipes-customization="primary-color.background-color primary-color.outline-color">', 'admin' )
+		);
+
+		// Setting values are escaped inside the style attribute.
+		$output    = Shortcodes::filter_tasty_recipes_recipe_card_output( '<span data-tasty-recipes-customization="body-color.color">', 'admin' );
+		$processor = new WP_HTML_Tag_Processor( $output );
+		$processor->next_tag();
+		$this->assertSame( 'color: red" onclick="alert(1) !important;', $processor->get_attribute( 'style' ) );
+		$this->assertNull( $processor->get_attribute( 'onclick' ) );
 	}
 }
