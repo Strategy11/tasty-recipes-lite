@@ -207,6 +207,20 @@ abstract class Provider {
 	}
 
 	/**
+	 * The error for a reply the model stopped early because it hit the token limit.
+	 *
+	 * @since x.x
+	 *
+	 * @return WP_Error
+	 */
+	protected function truncated_error() {
+		return new WP_Error(
+			'tasty_recipes_ai_truncated',
+			__( 'The model’s reply was cut off because it was too long. Try a shorter request.', 'tasty-recipes-lite' )
+		);
+	}
+
+	/**
 	 * Sends a JSON request to the provider.
 	 *
 	 * @since x.x

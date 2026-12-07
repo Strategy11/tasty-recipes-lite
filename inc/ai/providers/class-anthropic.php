@@ -182,6 +182,10 @@ class Anthropic extends Provider {
 			return new WP_Error( 'tasty_recipes_ai_refused', __( 'The model declined to answer this request.', 'tasty-recipes-lite' ) );
 		}
 
+		if ( in_array( $data['stop_reason'] ?? '', array( 'max_tokens', 'model_context_window_exceeded' ), true ) ) {
+			return $this->truncated_error();
+		}
+
 		$text = '';
 		foreach ( (array) ( $data['content'] ?? array() ) as $block ) {
 			if ( 'text' === ( $block['type'] ?? '' ) && is_string( $block['text'] ?? null ) ) {

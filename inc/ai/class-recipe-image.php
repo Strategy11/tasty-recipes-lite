@@ -206,8 +206,7 @@ PROMPT;
 		unset( $image );
 
 		if ( is_wp_error( $text ) ) {
-			$text->add_data( array( 'status' => 502 ) );
-			return $text;
+			return self::explain_error( $text );
 		}
 
 		$text = self::clean_transcription( $text );
@@ -332,6 +331,29 @@ PROMPT;
 			),
 			array( 'status' => 413 )
 		);
+	}
+
+	/**
+	 * Turns a failed model request into an error for the photo reader.
+	 *
+	 * @since x.x
+	 *
+	 * @param WP_Error $error Error from the AI client.
+	 *
+	 * @return WP_Error
+	 */
+	private static function explain_error( WP_Error $error ) {
+		if ( 'tasty_recipes_ai_truncated' === $error->get_error_code() ) {
+			return new WP_Error(
+				'tasty_recipes_ai_truncated',
+				__( 'This photo has more text than can be read at once. Crop it or split it into smaller photos, and try again.', 'tasty-recipes-lite' ),
+				array( 'status' => 422 )
+			);
+		}
+
+		$error->add_data( array( 'status' => 502 ) );
+
+		return $error;
 	}
 
 	/**

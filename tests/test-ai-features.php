@@ -292,6 +292,7 @@ class Test_AI_Features extends Tasty_Recipes_AI_Testcase {
 			'not json'       => array( 'Sure thing!', 'tasty_recipes_ai_bad_reply', 502 ),
 			'no changes'     => array( '{"title":"Chili"}', 'tasty_recipes_ai_no_changes', 422 ),
 			'provider error' => array( new WP_Error( 'tasty_recipes_ai_refused', 'No' ), 'tasty_recipes_ai_refused', 502 ),
+			'cut off'        => array( new WP_Error( 'tasty_recipes_ai_truncated', 'Cut off' ), 'tasty_recipes_ai_truncated', 502 ),
 		);
 	}
 
@@ -498,6 +499,26 @@ class Test_AI_Features extends Tasty_Recipes_AI_Testcase {
 
 		wp_delete_file( $huge );
 		wp_delete_file( $normal );
+	}
+
+	/**
+	 * A cut-off transcription gets a photo-specific message; other
+	 * provider errors pass through as gateway errors.
+	 *
+	 * @return void
+	 */
+	public function test_photo_explains_truncated_replies() {
+		$explain = new ReflectionMethod( Recipe_Image::class, 'explain_error' );
+		$explain->setAccessible( true );
+
+		$truncated = $explain->invoke( null, new WP_Error( 'tasty_recipes_ai_truncated', 'Cut off' ) );
+		$this->assertSame( 'tasty_recipes_ai_truncated', $truncated->get_error_code() );
+		$this->assertSame( 422, $truncated->get_error_data()['status'] );
+		$this->assertStringContainsString( 'smaller photos', $truncated->get_error_message() );
+
+		$refused = $explain->invoke( null, new WP_Error( 'tasty_recipes_ai_refused', 'No' ) );
+		$this->assertSame( 'No', $refused->get_error_message() );
+		$this->assertSame( 502, $refused->get_error_data()['status'] );
 	}
 
 	/**

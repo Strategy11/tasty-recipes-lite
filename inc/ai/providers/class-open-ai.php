@@ -214,6 +214,10 @@ class Open_AI extends Provider {
 			return new WP_Error( 'tasty_recipes_ai_refused', __( 'The model declined to answer this request.', 'tasty-recipes-lite' ) );
 		}
 
+		if ( 'length' === ( $data['choices'][0]['finish_reason'] ?? '' ) ) {
+			return $this->truncated_error();
+		}
+
 		$text = $message['content'] ?? '';
 
 		if ( ! is_string( $text ) || '' === trim( $text ) ) {

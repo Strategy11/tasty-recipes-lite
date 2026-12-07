@@ -185,6 +185,10 @@ class Gemini extends Provider {
 			return new WP_Error( 'tasty_recipes_ai_refused', __( 'The model declined to answer this request.', 'tasty-recipes-lite' ) );
 		}
 
+		if ( 'MAX_TOKENS' === ( $data['candidates'][0]['finishReason'] ?? '' ) ) {
+			return $this->truncated_error();
+		}
+
 		$text = '';
 		foreach ( (array) ( $data['candidates'][0]['content']['parts'] ?? array() ) as $part ) {
 			if ( is_string( $part['text'] ?? null ) && empty( $part['thought'] ) ) {

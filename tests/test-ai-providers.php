@@ -466,6 +466,103 @@ class Test_AI_Providers extends Tasty_Recipes_Testcase {
 	}
 
 	/**
+	 * Replies cut off at the token limit become errors, not partial text.
+	 *
+	 * @return void
+	 */
+	public function test_generate_truncated_replies() {
+		$this->responses['api.openai.com/v1/chat/completions'] = array(
+			200,
+			array(
+				'choices' => array(
+					array(
+						'message'       => array( 'content' => 'Ingredients: 1 cup' ),
+						'finish_reason' => 'length',
+					),
+				),
+			),
+		);
+		$this->assertSame( 'tasty_recipes_ai_truncated', ( new Open_AI() )->generate( self::KEY, 'gpt-4o', 'Hi' )->get_error_code() );
+
+		$this->responses['openrouter.ai/api/v1/chat/completions'] = $this->responses['api.openai.com/v1/chat/completions'];
+		$this->assertSame( 'tasty_recipes_ai_truncated', ( new Open_Router() )->generate( self::KEY, 'openai/gpt-4o', 'Hi' )->get_error_code() );
+
+		$this->responses['api.anthropic.com/v1/messages'] = array(
+			200,
+			array(
+				'stop_reason' => 'max_tokens',
+				'content'     => array(
+					array(
+						'type' => 'text',
+						'text' => 'Ingredients: 1 cup',
+					),
+				),
+			),
+		);
+		$this->assertSame( 'tasty_recipes_ai_truncated', ( new Anthropic() )->generate( self::KEY, 'claude-haiku-4-5', 'Hi' )->get_error_code() );
+
+		$this->responses['generativelanguage.googleapis.com'] = array(
+			200,
+			array(
+				'candidates' => array(
+					array(
+						'finishReason' => 'MAX_TOKENS',
+						'content'      => array( 'parts' => array( array( 'text' => 'Ingredients: 1 cup' ) ) ),
+					),
+				),
+			),
+		);
+		$this->assertSame( 'tasty_recipes_ai_truncated', ( new Gemini() )->generate( self::KEY, 'gemini-2.5-flash', 'Hi' )->get_error_code() );
+	}
+
+	/**
+	 * Complete replies are returned as text.
+	 *
+	 * @return void
+	 */
+	public function test_generate_complete_replies_pass() {
+		$this->responses['api.openai.com/v1/chat/completions'] = array(
+			200,
+			array(
+				'choices' => array(
+					array(
+						'message'       => array( 'content' => 'Done' ),
+						'finish_reason' => 'stop',
+					),
+				),
+			),
+		);
+		$this->assertSame( 'Done', ( new Open_AI() )->generate( self::KEY, 'gpt-4o', 'Hi' ) );
+
+		$this->responses['api.anthropic.com/v1/messages'] = array(
+			200,
+			array(
+				'stop_reason' => 'end_turn',
+				'content'     => array(
+					array(
+						'type' => 'text',
+						'text' => 'Done',
+					),
+				),
+			),
+		);
+		$this->assertSame( 'Done', ( new Anthropic() )->generate( self::KEY, 'claude-haiku-4-5', 'Hi' ) );
+
+		$this->responses['generativelanguage.googleapis.com'] = array(
+			200,
+			array(
+				'candidates' => array(
+					array(
+						'finishReason' => 'STOP',
+						'content'      => array( 'parts' => array( array( 'text' => 'Done' ) ) ),
+					),
+				),
+			),
+		);
+		$this->assertSame( 'Done', ( new Gemini() )->generate( self::KEY, 'gemini-2.5-flash', 'Hi' ) );
+	}
+
+	/**
 	 * HTTP failures map to errors the settings screen can explain.
 	 *
 	 * @dataProvider data_http_errors
