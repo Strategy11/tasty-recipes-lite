@@ -41,7 +41,7 @@ Recipe schema is the piece of recipe SEO most food bloggers dread. Tasty Recipes
 
 = Jump to Recipe, Print Recipe, and Other Quick Links =
 
-Give readers a Print Recipe link so your recipe prints cleanly without ads or clutter, and a [Jump to Recipe](https://www.wptasty.com/tasty-recipes/jump-to-recipe/?utm_source=wprepo&utm_medium=link&utm_campaign=liteplugin) link so they skip straight to the ingredients when that's all they came for. Turn on a Leave a Review link so readers rate your recipe, the same star ratings that show up in Google search results, or a Trust With Google link that lets visitors set your site as a Google Preferred Source.
+Give readers a Print Recipe link so your recipe prints cleanly without ads or clutter, and a [Jump to Recipe](https://www.wptasty.com/tasty-recipes/jump-to-recipe/?utm_source=wprepo&utm_medium=link&utm_campaign=liteplugin) link so they skip straight to the ingredients when that's all they came for. Turn on a Leave a Review link so readers rate your recipe, the same star ratings that show up in Google search results, or an Add to favorites link that lets visitors add your site to their Google favorites.
 
 Upgrade to a paid Tasty Recipes plan, and all four turn into buttons styled to match your site.
 
@@ -67,7 +67,7 @@ Turn on AI Scraper Prevention, and Tasty Recipes Lite blocks compliant AI crawle
 * Recipe cards **resize for any screen**, phone or tablet
 * **Search, filter, and bulk-edit** every recipe from [one recipe dashboard](https://www.wptasty.com/tasty-recipes/wordpress-recipe-manager/?utm_source=wprepo&utm_medium=link&utm_campaign=liteplugin)
 * Built-in **recipe schema**, the details, reviews, and photos you see in Google search
-* **Jump to Recipe**, **Print Recipe**, **Leave a Review**, and **Trust With Google** quick links
+* **Jump to Recipe**, **Print Recipe**, **Leave a Review**, and **Add to favorites** (Google) quick links
 * **[Print button](https://www.wptasty.com/tasty-recipes/print-recipes/?utm_source=wprepo&utm_medium=link&utm_campaign=liteplugin)** built into every recipe card by default
 * Add **[recipe videos and images](https://www.wptasty.com/tasty-recipes/recipe-videos/?utm_source=wprepo&utm_medium=link&utm_campaign=liteplugin)** directly to the card
 * **Star ratings** pulled from your comments
@@ -95,7 +95,7 @@ Available across Tasty Recipes' paid plans.
 * **[Convert to metric](https://www.wptasty.com/tasty-recipes/recipe-ingredient-unit-conversions/?utm_source=wprepo&utm_medium=link&utm_campaign=liteplugin)** and back
 * **Turn off unit conversion or scaling** for individual recipes that don't need them
 * **Social Footer CTA** below your recipe (like "Tag me on Instagram!")
-* Turn your **Print Recipe**, **Jump to Recipe**, **Trust With Google**, and **Leave a Review** quick links into styled buttons that match your site
+* Turn your **Print Recipe**, **Jump to Recipe**, **Add to favorites**, and **Leave a Review** quick links into styled buttons that match your site
 * **How-Tos** for non-food instructions, like crafts or cleaning tips, published alongside your recipes
 * **Copy ingredients to the clipboard** with one click
 * **[Tasty Links integration](https://www.wptasty.com/tasty-links/tasty-recipes-integration/?utm_source=wprepo&utm_medium=link&utm_campaign=liteplugin)** automates ingredient linking, plus an affiliate equipment section on your card
