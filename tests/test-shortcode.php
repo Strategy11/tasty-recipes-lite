@@ -29,7 +29,10 @@ class Test_Shortcode extends Tasty_Recipes_Testcase {
 		);
 		$dom      = $this->get_dom( $rendered );
 		$this->assertStringContainsString( 'class="tasty-recipes tasty-recipes-' . $recipe->get_id() . ' tasty-recipes-display tasty-recipes-has-image foobar custom-class"', $rendered );
-		$this->assertStringContainsString( 'West Indian Beans &#038; Coconut Rice', $rendered );
+		$this->assertStringContainsString(
+			'West Indian Beans & Coconut Rice',
+			qp( $dom, 'h2.tasty-recipes-title' )->text()
+		);
 		$this->assertStringContainsString(
 			'Moosewood Restaurant Simple Suppers',
 			qp( $dom, 'span.tasty-recipes-author-name' )->text()
@@ -80,14 +83,32 @@ class Test_Shortcode extends Tasty_Recipes_Testcase {
 		$recipe = $this->create_mock_recipe_with_image();
 		update_option( Tasty_Recipes::DEFAULT_AUTHOR_LINK_OPTION, 'https://pinchofyum.com' );
 		$rendered = Shortcodes::render_tasty_recipe_shortcode( array( 'id' => $recipe->get_id() ) );
-		$this->assertStringContainsString( '<a data-tasty-recipes-customization="detail-value-color.color" class="tasty-recipes-author-name" href="https://pinchofyum.com">Moosewood Restaurant Simple Suppers</a>', $rendered );
+		$this->assert_author_link( $rendered, 'https://pinchofyum.com' );
 		$rendered = Shortcodes::render_tasty_recipe_shortcode(
 			array(
 				'id'          => $recipe->get_id(),
 				'author_link' => 'https://apple.com',
 			)
 		);
-		$this->assertStringContainsString( '<a data-tasty-recipes-customization="detail-value-color.color" class="tasty-recipes-author-name" href="https://apple.com">Moosewood Restaurant Simple Suppers</a>', $rendered );
+		$this->assert_author_link( $rendered, 'https://apple.com' );
+	}
+
+	/**
+	 * Asserts the rendered recipe links the author name to the given URL.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $rendered Rendered recipe HTML.
+	 * @param string $href     Expected author link URL.
+	 *
+	 * @return void
+	 */
+	private function assert_author_link( $rendered, $href ) {
+		$link = qp( $this->get_dom( $rendered ), 'a.tasty-recipes-author-name' );
+		$this->assertSame( 1, $link->count() );
+		$this->assertSame( $href, $link->attr( 'href' ) );
+		$this->assertSame( 'detail-value-color.color', $link->attr( 'data-tasty-recipes-customization' ) );
+		$this->assertSame( 'Moosewood Restaurant Simple Suppers', $link->text() );
 	}
 
 	/**
@@ -110,7 +131,10 @@ class Test_Shortcode extends Tasty_Recipes_Testcase {
 		$this->prime_basic_test_post();
 		$recipe   = $this->create_mock_recipe_with_ratings();
 		$rendered = Shortcodes::render_tasty_recipe_shortcode( array( 'id' => $recipe->get_id() ) );
-		$this->assertStringContainsString( '<span data-tasty-recipes-customization="detail-label-color.color" class="rating-label">', $rendered );
+		$this->assertSame(
+			'detail-label-color.color',
+			qp( $this->get_dom( $rendered ), 'span.rating-label' )->attr( 'data-tasty-recipes-customization' )
+		);
 		$this->assertStringContainsString( '<span class="average">2.8</span>', $rendered );
 		$this->assertStringContainsString( '<span class="count">5</span>', $rendered );
 	}
@@ -127,7 +151,15 @@ class Test_Shortcode extends Tasty_Recipes_Testcase {
 EOT;
 		$rendered = Shortcodes::render_tasty_recipe_shortcode( array( 'id' => $recipe->get_id() ) );
 		$this->assertStringContainsString( $expected, $rendered );
-		$this->assertStringContainsString( '<iframe class="fitvidsignore" src="https://player.vimeo.com/video/261212868?app_id=122963" frameborder="0" title="One City: Many Futures / Ryan Hashagen, Gwen Shaw, &amp; Ben Chaney" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe>', $rendered );
+		$iframe = qp( $this->get_dom( $rendered ), 'iframe' );
+		$this->assertSame( 1, $iframe->count() );
+		$this->assertSame( 'fitvidsignore', $iframe->attr( 'class' ) );
+		$this->assertSame( 'https://player.vimeo.com/video/261212868?app_id=122963', $iframe->attr( 'src' ) );
+		$this->assertSame( '0', $iframe->attr( 'frameborder' ) );
+		$this->assertSame( 'One City: Many Futures / Ryan Hashagen, Gwen Shaw, & Ben Chaney', $iframe->attr( 'title' ) );
+		foreach ( array( 'webkitallowfullscreen', 'mozallowfullscreen', 'allowfullscreen' ) as $attribute ) {
+			$this->assertTrue( $iframe->hasAttr( $attribute ), "Missing {$attribute} on the Vimeo iframe." );
+		}
 	}
 
 	/**
