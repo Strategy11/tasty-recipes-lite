@@ -404,10 +404,10 @@ EOT;
 		$host = wp_parse_url( home_url(), PHP_URL_HOST );
 
 		$this->assertStringContainsString( 'tasty-recipes-trusted-source-link', $actual );
-		$this->assertStringContainsString( 'href="https://google.com/preferences/source?q=' . $host . '"', $actual );
+		$this->assertStringContainsString( 'href="https://www.google.com/preferences/favorites?q=' . $host . '"', $actual );
 		$this->assertStringContainsString( 'target="_blank"', $actual );
 		$this->assertStringContainsString( 'rel="noopener nofollow"', $actual );
-		$this->assertStringContainsString( 'Trust With Google', $actual );
+		$this->assertStringContainsString( 'Add to favorites', $actual );
 
 		delete_option( Tasty_Recipes::QUICK_LINKS_OPTION );
 	}
