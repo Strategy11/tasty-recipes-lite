@@ -152,6 +152,71 @@ class Test_Distribution_Metadata extends Tasty_Recipes_Testcase {
 	}
 
 	/**
+	 * Ensures JSON+LD is only printed for a password-protected post once the password is entered.
+	 *
+	 * @since x.x
+	 */
+	public function test_google_schema_password_protected_post() {
+		$this->prime_password_protected_recipe_post();
+
+		ob_start();
+		Distribution_Metadata::action_wp_head_google_schema();
+		$this->assertSame( '', ob_get_clean() );
+
+		$this->enter_post_password();
+
+		ob_start();
+		Distribution_Metadata::action_wp_head_google_schema();
+		$output = ob_get_clean();
+		$this->assertStringContainsString( 'application/ld+json', $output );
+		$this->assertStringContainsString( '"@type": "Recipe"', $output );
+	}
+
+	/**
+	 * Ensures the Yoast SEO graph piece is only needed once the password is entered.
+	 *
+	 * @since x.x
+	 */
+	public function test_yoast_graph_piece_password_protected_post() {
+		if ( ! class_exists( '\Yoast\WP\SEO\Context\Meta_Tags_Context' ) ) {
+			$this->markTestSkipped( 'Requires Yoast SEO.' );
+		}
+
+		$this->prime_password_protected_recipe_post();
+
+		// Yoast SEO memoizes the schema per request, so build the context directly.
+		$reflection  = new ReflectionClass( '\Yoast\WP\SEO\Context\Meta_Tags_Context' );
+		$context     = $reflection->newInstanceWithoutConstructor();
+		$context->id = $this->post_id;
+		$piece       = new \Tasty_Recipes\Integrations\Recipe_Graph_Piece_Yoast( $context );
+		$this->assertFalse( $piece->is_needed() );
+
+		$this->enter_post_password();
+		$this->assertTrue( $piece->is_needed() );
+	}
+
+	/**
+	 * Ensures the legacy Yoast SEO graph piece is only needed once the password is entered.
+	 *
+	 * @since x.x
+	 */
+	public function test_legacy_yoast_graph_piece_password_protected_post() {
+		if ( ! interface_exists( '\WPSEO_Graph_Piece' ) ) {
+			$this->markTestSkipped( 'Requires a Yoast SEO version with WPSEO_Graph_Piece.' );
+		}
+
+		$this->prime_password_protected_recipe_post();
+
+		$context     = new \WPSEO_Schema_Context();
+		$context->id = $this->post_id;
+		$piece       = new \Tasty_Recipes\Integrations\Recipe_Graph_Piece( $context );
+		$this->assertFalse( $piece->is_needed() );
+
+		$this->enter_post_password();
+		$this->assertTrue( $piece->is_needed() );
+	}
+
+	/**
 	 * Ensures expected format for JSON+LD without an author.
 	 */
 	public function test_google_schema_recipe_without_author() {
@@ -1084,6 +1149,53 @@ EOT;
 	}
 
 	/**
+	 * Non-English units and joining words become durations, and junk is omitted.
+	 */
+	public function test_non_english_and_unparsed_times() {
+		$this->assertEquals( 'PT15M', Distribution_Metadata::get_duration_for_time( '15 minutos' ) );
+		$this->assertEquals( 'PT1H30M', Distribution_Metadata::get_duration_for_time( '1 hora y 30 minutos' ) );
+		$this->assertEquals( 'PT1H45M', Distribution_Metadata::get_duration_for_time( '1 hora y 45 minutos' ) );
+		$this->assertEquals( 'PT1H30M', Distribution_Metadata::get_duration_for_time( '1 hour y 30 minutes' ) );
+		$this->assertEquals( 'PT48H30M', Distribution_Metadata::get_duration_for_time( '2 days and 30 minutes' ) );
+		$this->assertEquals( 'PT30M', Distribution_Metadata::get_duration_for_time( 'about 30 minutes' ) );
+		$this->assertEquals( 'PT168H', Distribution_Metadata::get_duration_for_time( '1 week' ) );
+		$this->assertEquals( '', Distribution_Metadata::get_duration_for_time( 'not-a-time' ) );
+		$this->assertEquals( '', Distribution_Metadata::get_duration_for_time( '1.5 hours' ) );
+		$this->assertSame( 5400, Distribution_Metadata::get_seconds_for_time( '1 hour 30 min' ) );
+		$this->assertNull( Distribution_Metadata::get_seconds_for_time( '1 hr 30 min' ) );
+		$this->assertSame( 1209600, Distribution_Metadata::get_seconds_for_time( '1 fortnight' ) );
+
+		$now = time();
+		$this->assertSame(
+			strtotime( '1 month', $now ) - $now,
+			Distribution_Metadata::get_seconds_for_time( '1 month' )
+		);
+	}
+
+	/**
+	 * Spanish times are valid schema durations, and an unparsed time is left out.
+	 */
+	public function test_schema_omits_unparsed_times() {
+		$recipe = $this->create_mock_recipe();
+		$recipe->set_prep_time( '15 minutos' );
+		$recipe->set_cook_time( '1 hora y 30 minutos' );
+		$recipe->set_total_time( '1 hora y 45 minutos' );
+		$schema = Distribution_Metadata::get_google_schema_for_recipe( $recipe );
+		$this->assertEquals( 'PT15M', $schema['prepTime'] );
+		$this->assertEquals( 'PT1H30M', $schema['cookTime'] );
+		$this->assertEquals( 'PT1H45M', $schema['totalTime'] );
+		$this->assertStringNotContainsString( 'PT-', wp_json_encode( $schema ) );
+
+		$recipe = $this->create_mock_recipe();
+		$recipe->set_prep_time( '20 minutes' );
+		$recipe->set_cook_time( 'not-a-time' );
+		$schema = Distribution_Metadata::get_google_schema_for_recipe( $recipe );
+		$this->assertEquals( 'PT20M', $schema['prepTime'] );
+		$this->assertArrayNotHasKey( 'cookTime', $schema );
+		$this->assertEquals( 'PT20M', $schema['totalTime'] );
+	}
+
+	/**
 	 * Ensures expected behavior for heading testing.
 	 */
 	public function test_get_heading() {
@@ -1342,6 +1454,102 @@ EOT;
 			'<ol><li id="instruction-step-1">Step 1<ul><li>a</li><li>b</li></ul></li><li id="instruction-step-2">Step 2</li></ol>',
 			Distribution_Metadata::apply_instruction_step_numbers( '<ol><li>Step 1<ul><li>a</li><li>b</li></ul></li><li>Step 2</li></ol>' )
 		);
+	}
+
+	/**
+	 * Ensures list items with only a photo are not numbered as steps.
+	 */
+	public function test_apply_instruction_step_numbers_skips_photo_only_items() {
+		add_shortcode( 'tooltip', '__return_empty_string' );
+		$img = '<img src="https://example.com/a.jpg" alt="">';
+		$this->assertEquals(
+			'<ol>' .
+			'<li id="instruction-step-1">Step 1<br>' . $img . '</li>' .
+			'<li class="tasty-recipes-instruction-media">' . $img . '</li>' .
+			'<li class="tasty-recipes-instruction-media"><figure>' . $img . '<figcaption>Caption</figcaption></figure></li>' .
+			'<li class="tasty-recipes-instruction-media">[caption id="attachment_1"]' . $img . ' Caption[/caption]</li>' .
+			'<li class="tasty-recipes-instruction-media existing"><a href="https://example.com/a.jpg">' . $img . '</a></li>' .
+			'<li class="tasty-recipes-instruction-media" data-class="x">' . $img . '</li>' .
+			'<li id="instruction-step-2">[tooltip]Step 2[/tooltip]</li>' .
+			'<li id="instruction-step-3">Step 3</li>' .
+			'</ol>',
+			Distribution_Metadata::apply_instruction_step_numbers(
+				'<ol>' .
+				'<li>Step 1<br>' . $img . '</li>' .
+				'<li>' . $img . '</li>' .
+				'<li><figure>' . $img . '<figcaption>Caption</figcaption></figure></li>' .
+				'<li>[caption id="attachment_1"]' . $img . ' Caption[/caption]</li>' .
+				"<li class='existing'><a href=\"https://example.com/a.jpg\">" . $img . '</a></li>' .
+				'<li data-class="x">' . $img . '</li>' .
+				'<li>[tooltip]Step 2[/tooltip]</li>' .
+				'<li>Step 3</li>' .
+				'</ol>'
+			)
+		);
+		remove_shortcode( 'tooltip' );
+	}
+
+	/**
+	 * Ensures a linked video URL stays a step, while a bare one is embedded media.
+	 */
+	public function test_apply_instruction_step_numbers_linked_video_url() {
+		$url = 'https://www.youtube.com/watch?v=GRtWNZwgGn8';
+		$this->assertEquals(
+			'<ol>' .
+			'<li id="instruction-step-1">Mix.</li>' .
+			'<li id="instruction-step-2"><a href="' . $url . '">' . $url . '</a></li>' .
+			'<li class="tasty-recipes-instruction-media">' . $url . '</li>' .
+			'<li class="tasty-recipes-instruction-media"><p>' . $url . '</p></li>' .
+			'<li id="instruction-step-3">Bake.</li>' .
+			'</ol>',
+			Distribution_Metadata::apply_instruction_step_numbers(
+				'<ol>' .
+				'<li>Mix.</li>' .
+				'<li><a href="' . $url . '">' . $url . '</a></li>' .
+				'<li>' . $url . '</li>' .
+				'<li><p>' . $url . '</p></li>' .
+				'<li>Bake.</li>' .
+				'</ol>'
+			)
+		);
+	}
+
+	/**
+	 * Ensures schema step anchors skip photo-only items, like the card does.
+	 */
+	public function test_parse_recipe_instruction_list_with_photo_only_items() {
+		$img          = '<img src="https://example.com/a.jpg" alt="">';
+		$instructions = '<ol>' .
+			'<li>Mix the dough.</li>' .
+			'<li>' . $img . '</li>' .
+			'<li><figure>' . $img . '<figcaption>Risen dough</figcaption></figure></li>' .
+			'<li>Bake the bread.</li>' .
+			'</ol>';
+		$this->assertEquals(
+			array(
+				array(
+					'type'      => 'item',
+					'value'     => 'Mix the dough.',
+					'url'       => '#instruction-step-1',
+					'image_src' => 'https://example.com/a.jpg',
+				),
+				array(
+					'type'  => 'item',
+					'value' => 'Bake the bread.',
+					'url'   => '#instruction-step-2',
+				),
+			),
+			Distribution_Metadata::parse_recipe_instruction_list( $instructions )
+		);
+	}
+
+	/**
+	 * Ensures captioned photos in paragraph-style instructions keep their step.
+	 */
+	public function test_parse_recipe_instruction_list_paragraphs_keep_captioned_photo_steps() {
+		$instructions = "Mix the dough.\n\n<figure><img src=\"https://example.com/a.jpg\" alt=\"\"><figcaption>Risen dough</figcaption></figure>\n\nBake the bread.";
+		$urls         = wp_list_pluck( Distribution_Metadata::parse_recipe_instruction_list( $instructions ), 'url' );
+		$this->assertEquals( array( '#instruction-step-1', '#instruction-step-2', '#instruction-step-3' ), $urls );
 	}
 
 	/**

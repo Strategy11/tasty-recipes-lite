@@ -174,6 +174,8 @@ EOT;
  	<li>sea salt, optional, for topping</li>
 </ul>
 EOT;
+		// WP 7.2+ kses sorts attributes, so run the expectation through it to match any WP version.
+		$recipe_2_ingredients   = wp_kses_post( $recipe_2_ingredients );
 		$recipe_2_instructions  = <<<EOT
 <ol>
  	<li>CRUST: Pulse the oats, pecans, and pretzels in a food processor until broken down into small pieces. Add the dates, coconut oil, and sea salt and pulse until a soft dough forms. Refrigerate for about 15-20 minutes to help the mixture become easier to work with.</li>
