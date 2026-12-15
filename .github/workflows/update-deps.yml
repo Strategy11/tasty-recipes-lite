@@ -111,6 +111,8 @@ jobs:
 
           gh pr create \
             --title "Update npm dependencies ($(date +%Y-%m-%d))" \
+            --label "run analysis" \
+            --label "run tests" \
             --body "$(cat <<'EOF'
           ## Automated dependency update
 
