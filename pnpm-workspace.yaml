@@ -18,3 +18,6 @@ allowBuilds:
   cypress: false
   fs-ext-extra-prebuilt: false
   unrs-resolver: false
+
+minimumReleaseAgeExclude:
+  - '@uiw/react-color-swatch@2.10.7'
