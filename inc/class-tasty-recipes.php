@@ -6,6 +6,7 @@
  */
 
 use Tasty_Recipes\Block_Editor;
+use Tasty_Recipes\Bulk_Edit;
 use Tasty_Recipes\Integrations\Nutrifox\Connection_Routes as Nutrifox_Connection_Routes;
 use Tasty_Recipes\Integrations\Nutrifox\Labels as Nutrifox_Labels;
 use Tasty_Recipes\MetaBox;
@@ -361,7 +362,7 @@ class Tasty_Recipes {
 			MetaBox::get_instance();
 			Onboarding_Wizard::instance()->load_hooks();
 			Recipe_Explorer::load_hooks();
-			Tasty_Recipes\Bulk_Edit::load_hooks();
+			Bulk_Edit::load_hooks();
 		}
 	}
 
