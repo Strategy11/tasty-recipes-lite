@@ -487,7 +487,7 @@ class Ratings {
 	/**
 	 * Get the text alternative for a displayed rating.
 	 *
-	 * @since x.x
+	 * @since 1.2.13
 	 *
 	 * @param float|int|string $rating Rating value.
 	 *
@@ -595,7 +595,7 @@ class Ratings {
 	/**
 	 * Hide a decorative star SVG from assistive technology.
 	 *
-	 * @since x.x
+	 * @since 1.2.13
 	 *
 	 * @param string $svg The SVG markup.
 	 *

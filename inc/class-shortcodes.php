@@ -29,7 +29,7 @@ class Shortcodes {
 	/**
 	 * CSS properties that card customization attributes may set.
 	 *
-	 * @since x.x
+	 * @since 1.2.13
 	 *
 	 * @var string[]
 	 */
@@ -110,7 +110,7 @@ class Shortcodes {
 	/**
 	 * Add inline styles to elements with a customization attribute.
 	 *
-	 * @since x.x
+	 * @since 1.2.13
 	 *
 	 * @param string $output Card HTML.
 	 *
@@ -122,7 +122,7 @@ class Shortcodes {
 		/**
 		 * Filters the CSS properties that card customization attributes may set.
 		 *
-		 * @since x.x
+		 * @since 1.2.13
 		 *
 		 * @param string[] $properties CSS property names.
 		 */
@@ -154,7 +154,7 @@ class Shortcodes {
 	/**
 	 * Build the inline styles for a customization attribute value.
 	 *
-	 * @since x.x
+	 * @since 1.2.13
 	 *
 	 * @param string   $options    Space-separated "setting-key.css-property" pairs.
 	 * @param array    $settings   Customization settings.
