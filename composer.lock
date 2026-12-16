@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "547d34de74bdecb2d21e51218ece1789",
+    "content-hash": "d4e8b56a5976ebc772d3ce131a337b0a",
     "packages": [
         {
             "name": "composer/installers",
@@ -154,16 +154,16 @@
         },
         {
             "name": "strategy11/tasty-framework",
-            "version": "v1.1.18",
+            "version": "v1.1.19",
             "source": {
                 "type": "git",
                 "url": "git@github.com:Strategy11/tasty-framework.git",
-                "reference": "ee2b5a2f426a974c6de24d8133e0fb9b0eb9fb0b"
+                "reference": "88b4e64ad3df2a2b11d07ebea32f867a38385b32"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Strategy11/tasty-framework/zipball/ee2b5a2f426a974c6de24d8133e0fb9b0eb9fb0b",
-                "reference": "ee2b5a2f426a974c6de24d8133e0fb9b0eb9fb0b",
+                "url": "https://api.github.com/repos/Strategy11/tasty-framework/zipball/88b4e64ad3df2a2b11d07ebea32f867a38385b32",
+                "reference": "88b4e64ad3df2a2b11d07ebea32f867a38385b32",
                 "shasum": ""
             },
             "require-dev": {
@@ -237,7 +237,7 @@
                 "issues": "https://github.com/Strategy11/tasty-framework/issues",
                 "source": "https://github.com/Strategy11/tasty-framework"
             },
-            "time": "2026-11-18T06:20:58+00:00"
+            "time": "2026-12-16T14:31:07+00:00"
         }
     ],
     "packages-dev": [
