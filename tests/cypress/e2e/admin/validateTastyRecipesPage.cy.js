@@ -167,7 +167,7 @@ describe( 'WP Tasty recipe page', () => {
 
 		cy.log( 'Validate Star Ratings dropdown' );
 		cy.get(
-			'label[for="tasty_recipes_customization\\[star_ratings_style\\]"]'
+			String.raw`label[for="tasty_recipes_customization\[star_ratings_style\]-input"]`
 		)
 			.parent()
 			.find( '.tasty-react-select__control' )
