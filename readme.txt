@@ -220,7 +220,6 @@ With Tasty Recipes, there aren't any confusing settings to configure or customiz
 * Enhancement: Keyboard and screen reader access is improved for ratings, print controls, and the recipe editor
 * Enhancement: Recipe card customization styles are built from an allow-list of CSS properties
 * Fix: Converted recipe fields are decoded before sanitizing, so escaped characters are kept correctly
-* Fix: Recipe pages no longer fatal on the comment form star color while Lite files are mid-update
 
 = 1.2.12 (November 18, 2026) =
 * New: Connect Nutrifox from the Settings page and the recipe editor, and build nutrition labels from the recipe modal
