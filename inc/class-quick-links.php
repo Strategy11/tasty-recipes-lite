@@ -425,7 +425,7 @@ class Quick_Links {
 	 *
 	 * The name starts with the visible text so voice control users can still target the link.
 	 *
-	 * @since x.x
+	 * @since 1.2.13
 	 *
 	 * @param string $label The visible link text. May contain HTML.
 	 *
