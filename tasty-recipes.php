@@ -34,6 +34,16 @@ if ( ! defined( 'TASTY_RECIPES_NUTRIFOX_DOMAIN' ) ) {
 	define( 'TASTY_RECIPES_NUTRIFOX_DOMAIN', 'nutrifox.com' );
 }
 
+// Test only: the dashboard preview opens without the setup wizard or the usage data question.
+if ( defined( 'TASTY_DASHBOARD_PREVIEW' ) && TASTY_DASHBOARD_PREVIEW ) {
+	add_filter(
+		'pre_option_tasty_recipes_welcome_redirect',
+		function () {
+			return '99.0.0';
+		}
+	);
+}
+
 // Load Tasty framework.
 require_once dirname( TASTY_RECIPES_LITE_FILE ) . '/inc/libs/tasty-framework/tasty-framework.php';
 

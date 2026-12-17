@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d4e8b56a5976ebc772d3ce131a337b0a",
+    "content-hash": "a81ac8fe20a67b8b806acce098f135c4",
     "packages": [
         {
             "name": "composer/installers",
@@ -154,16 +154,16 @@
         },
         {
             "name": "strategy11/tasty-framework",
-            "version": "v1.1.19",
+            "version": "dev-dashboard-v2",
             "source": {
                 "type": "git",
                 "url": "git@github.com:Strategy11/tasty-framework.git",
-                "reference": "88b4e64ad3df2a2b11d07ebea32f867a38385b32"
+                "reference": "5594c10a6ce8a07870a23b88f56ecc31e5ea1bb1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Strategy11/tasty-framework/zipball/88b4e64ad3df2a2b11d07ebea32f867a38385b32",
-                "reference": "88b4e64ad3df2a2b11d07ebea32f867a38385b32",
+                "url": "https://api.github.com/repos/Strategy11/tasty-framework/zipball/5594c10a6ce8a07870a23b88f56ecc31e5ea1bb1",
+                "reference": "5594c10a6ce8a07870a23b88f56ecc31e5ea1bb1",
                 "shasum": ""
             },
             "require-dev": {
@@ -237,7 +237,7 @@
                 "issues": "https://github.com/Strategy11/tasty-framework/issues",
                 "source": "https://github.com/Strategy11/tasty-framework"
             },
-            "time": "2026-12-16T14:31:07+00:00"
+            "time": "2026-12-17T14:45:44+00:00"
         }
     ],
     "packages-dev": [
@@ -6347,9 +6347,18 @@
             "time": "2024-11-19T09:16:56+00:00"
         }
     ],
-    "aliases": [],
+    "aliases": [
+        {
+            "package": "strategy11/tasty-framework",
+            "version": "dev-dashboard-v2",
+            "alias": "1.1.19",
+            "alias_normalized": "1.1.19.0"
+        }
+    ],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "strategy11/tasty-framework": 20
+    },
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {},
