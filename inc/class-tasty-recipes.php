@@ -6,6 +6,7 @@
  */
 
 use Tasty_Recipes\Block_Editor;
+use Tasty_Recipes\Bulk_Edit;
 use Tasty_Recipes\Integrations\Nutrifox\Connection_Routes as Nutrifox_Connection_Routes;
 use Tasty_Recipes\Integrations\Nutrifox\Labels as Nutrifox_Labels;
 use Tasty_Recipes\MetaBox;
@@ -312,6 +313,7 @@ class Tasty_Recipes {
 		add_action( 'tasty_recipes_process_thumbnails_continue', array( 'Tasty_Recipes\Content_Model', 'action_tasty_recipes_process_thumbnails' ) );
 		add_action( 'rest_api_init', array( 'Tasty_Recipes\Recipe_Explorer', 'action_rest_api_init' ) );
 		add_action( 'rest_api_init', array( 'Tasty_Recipes\Onboarding_Wizard', 'register_api_routes' ) );
+		add_action( 'rest_api_init', array( 'Tasty_Recipes\Bulk_Edit', 'action_rest_api_init' ) );
 		Nutrifox_Connection_Routes::load_hooks();
 		Nutrifox_Labels::load_hooks();
 
@@ -360,6 +362,7 @@ class Tasty_Recipes {
 			MetaBox::get_instance();
 			Onboarding_Wizard::instance()->load_hooks();
 			Recipe_Explorer::load_hooks();
+			Bulk_Edit::load_hooks();
 		}
 	}
 
