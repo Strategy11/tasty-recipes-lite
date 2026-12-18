@@ -198,7 +198,7 @@ export const Settings = () => {
 					id="tasty-recipes-quick-links-trusted-source"
 					name={ optionNames.quickLinks + '[]' }
 					label={ __(
-						"'Trust With Google' link",
+						"'Add to favorites' link",
 						'tasty-recipes-lite'
 					) }
 					value="trusted_source"
@@ -209,7 +209,7 @@ export const Settings = () => {
 						handleQuickLinksChange( checked, 'trusted_source' )
 					}
 					helper={ __(
-						'Adds a link that lets visitors set your site as a Google Preferred Source.',
+						'Adds a link that lets visitors add your site to their Google favorites.',
 						'tasty-recipes-lite'
 					) }
 				/>

@@ -321,7 +321,7 @@ class Quick_Links {
 				'</a>';
 		}
 		if ( in_array( 'trusted_source', $should_prepend_jump_to, true ) ) {
-			$trusted_url = add_query_arg( 'q', wp_parse_url( home_url(), PHP_URL_HOST ), 'https://google.com/preferences/source' );
+			$trusted_url = add_query_arg( 'q', wp_parse_url( home_url(), PHP_URL_HOST ), 'https://www.google.com/preferences/favorites' );
 			$icon        = 'buttons' === get_option( Tasty_Recipes::QUICK_LINKS_STYLE ) ? self::get_trusted_source_icon() : '';
 
 			$links['trusted_source'] = '<a class="tasty-recipes-trusted-source-link' . esc_attr( $btn_class ) . '" ' .
@@ -410,7 +410,7 @@ class Quick_Links {
 			'jump'           => esc_html__( 'Jump to Recipe', 'tasty-recipes-lite' ),
 			'print'          => esc_html__( 'Print Recipe', 'tasty-recipes-lite' ),
 			'rating'         => esc_html__( 'Leave a Review', 'tasty-recipes-lite' ),
-			'trusted_source' => esc_html__( 'Trust With Google', 'tasty-recipes-lite' ),
+			'trusted_source' => esc_html__( 'Add to favorites', 'tasty-recipes-lite' ),
 		);
 
 		if ( ! isset( $labels[ $type ] ) ) {
