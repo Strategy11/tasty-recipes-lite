@@ -158,12 +158,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:Strategy11/tasty-framework.git",
-                "reference": "c61171f86916e7e8ed89f9202869715521a140d2"
+                "reference": "c133a09587d089cd1ac9aa7a89281740f948d608"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Strategy11/tasty-framework/zipball/c61171f86916e7e8ed89f9202869715521a140d2",
-                "reference": "c61171f86916e7e8ed89f9202869715521a140d2",
+                "url": "https://api.github.com/repos/Strategy11/tasty-framework/zipball/c133a09587d089cd1ac9aa7a89281740f948d608",
+                "reference": "c133a09587d089cd1ac9aa7a89281740f948d608",
                 "shasum": ""
             },
             "require-dev": {
@@ -237,7 +237,7 @@
                 "issues": "https://github.com/Strategy11/tasty-framework/issues",
                 "source": "https://github.com/Strategy11/tasty-framework"
             },
-            "time": "2026-12-21T14:43:17+00:00"
+            "time": "2026-12-21T15:09:19+00:00"
         }
     ],
     "packages-dev": [
